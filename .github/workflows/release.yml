@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag rilis (mis. v2.4.0). Kosongkan = pakai versi aplikasi."
+        description: "Tag rilis (mis. v2.4.1). Kosongkan = pakai versi aplikasi."
         required: false
         type: string
 

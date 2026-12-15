@@ -4,7 +4,7 @@ Guidance for coding agents working in this repository.
 
 ## Project overview
 
-**Roblox Multi Instance** — a Windows desktop app (Tauri 2) that lets the user run multiple Roblox Player instances simultaneously. Version 2.4.0.
+**Roblox Multi Instance** — a Windows desktop app (Tauri 2) that lets the user run multiple Roblox Player instances simultaneously. Version 2.4.1.
 
 Related docs: `README.md` (user-facing overview, Indonesian) and `ARCHITECTURE.md` (detailed backend/frontend architecture, Indonesian). This file is the agent-oriented quick reference.
 

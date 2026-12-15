@@ -1,6 +1,6 @@
 [package]
 name = "robolox-tauri"
-version = "2.4.0"
+version = "2.4.1"
 edition = "2021"
 description = "Roblox Multi Instance - Tauri edition"
 publish = false
