@@ -89,43 +89,40 @@
   .hero .meta { margin-top: 22px; font-size: 13px; color: var(--muted); display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
   .hero .meta .sep { color: var(--border-strong); }
 
-  /* ---------- App mockup ---------- */
-  .mockup-zone { padding: 48px 0 8px; }
-  .mockup {
-    max-width: 880px; margin: 0 auto; border-radius: 16px; overflow: hidden;
+  /* ---------- Screenshot aplikasi ---------- */
+  .shot-zone { padding: 48px 0 8px; }
+  .shot-frame {
+    position: relative; max-width: 920px; margin: 0 auto; aspect-ratio: 1100 / 761;
+    border-radius: 16px; overflow: hidden;
     border: 1px solid var(--border-strong); background: var(--surface);
     box-shadow: 0 40px 100px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255,255,255,0.03) inset;
   }
-  .mockup-titlebar {
-    display: flex; align-items: center; height: 40px; padding: 0 12px;
-    background: var(--elevated); border-bottom: 1px solid var(--border);
-    font-size: 12px; color: var(--muted);
+  .shot-frame .shot {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    opacity: 0; transition: opacity 350ms ease;
   }
-  .mockup-titlebar .dots { display: flex; gap: 6px; margin-right: 12px; }
-  .mockup-titlebar .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--border-strong); }
-  .mockup-body { display: flex; min-height: 380px; }
-  .mock-side { width: 176px; border-right: 1px solid var(--border); padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; }
-  .mock-side .m-item {
-    display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 8px;
-    font-size: 12.5px; color: var(--text-2);
+  .shot-frame .shot.active { opacity: 1; }
+  .shot-bar {
+    max-width: 920px; margin: 18px auto 0;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    font-size: 13px; color: var(--muted);
   }
-  .mock-side .m-item.active { background: var(--elevated); color: var(--text); border: 1px solid var(--border); }
-  .mock-side .m-item .ic { width: 15px; height: 15px; }
-  .mock-main { flex: 1; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
-  .mock-card { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); overflow: hidden; }
-  .mock-card .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 16px; border-bottom: 1px solid var(--border); }
-  .mock-card .row:last-child { border-bottom: 0; }
-  .mock-card .row-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-  .mock-card .row-title .ic { width: 15px; height: 15px; color: var(--accent); }
-  .mock-card .row-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; max-width: 420px; }
-  .pill { font-size: 11px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--border-strong); color: var(--text-2); white-space: nowrap; }
-  .pill.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-  .mock-cta {
-    display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 9px;
-    background: var(--accent); color: #04150e; font-size: 12.5px; font-weight: 600;
+  .shot-label { display: flex; align-items: center; gap: 8px; }
+  .shot-label .ic { width: 15px; height: 15px; color: var(--accent); }
+  .shot-switch { display: flex; gap: 8px; margin-left: auto; }
+  .shot-btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 14px; border-radius: 99px; font-size: 12.5px; font-weight: 600;
+    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2);
+    cursor: pointer; transition: border-color 140ms, color 140ms, background 140ms;
   }
-  .mock-cta .ic { width: 14px; height: 14px; }
-  .mock-status { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--muted); margin-left: auto; }
+  .shot-btn .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--border-strong); }
+  .shot-btn[data-shot="dark"] .dot { background: #0b0b0c; }
+  .shot-btn[data-shot="light"] .dot { background: #ffffff; }
+  .shot-btn.active { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+  .shot-btn.active .dot { border-color: var(--accent); }
+  .shot-count { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
+  .shot-count strong { color: var(--text); font-size: 13px; }
 
   /* ---------- Stats ---------- */
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 56px 0 0; }
@@ -258,7 +255,7 @@
     <nav class="nav-links">
       <a href="#fitur">Fitur</a>
       <a href="#cara">Cara Pakai</a>
-      <a href="#unduh">Unduh</a>
+      <a href="https://github.com/valency-studio/Roblox-Instance/releases/latest" target="_blank" rel="noopener">Unduh</a>
       <a href="https://discord.gg/Sd7HgWJMvk" target="_blank" rel="noopener">Komunitas <svg class="ic" style="width:12px;height:12px"><use href="#i-arrow"/></svg></a>
     </nav>
     <a class="btn gh" href="https://github.com/valency-studio/Roblox-Instance" target="_blank" rel="noopener">
@@ -290,54 +287,19 @@
     </div>
   </div>
 
-  <!-- Mockup aplikasi -->
-  <div class="mockup-zone wrap reveal">
-    <div class="mockup">
-      <div class="mockup-titlebar">
-        <span class="dots"><i></i><i></i><i></i></span>
-        rOBLOX Multi Instance
-        <span class="mock-status">
-          <svg class="ic" style="width:12px;height:12px;color:var(--accent)"><use href="#i-power"/></svg>
-          Multi-Instance Aktif
-        </span>
+  <!-- Screenshot aplikasi -->
+  <div class="shot-zone wrap reveal">
+    <div class="shot-frame">
+      <img class="shot active" data-name="Gelap" src="screenshot-dark.png" alt="Roblox Multi Instance dengan tema gelap" />
+      <img class="shot" data-name="Terang" src="screenshot-light.png" alt="Roblox Multi Instance dengan tema terang" loading="lazy" />
+    </div>
+    <div class="shot-bar">
+      <div class="shot-label"><svg class="ic"><use href="#i-palette"/></svg> Tampilan aplikasi</div>
+      <div class="shot-switch" role="group" aria-label="Pilih tema screenshot">
+        <button type="button" class="shot-btn active" data-shot="0"><span class="dot"></span> Gelap</button>
+        <button type="button" class="shot-btn" data-shot="1"><span class="dot"></span> Terang</button>
       </div>
-      <div class="mockup-body">
-        <div class="mock-side">
-          <div class="m-item active"><svg class="ic"><use href="#i-power"/></svg> Beranda</div>
-          <div class="m-item"><svg class="ic" style="transform:rotate(0)"><use href="#i-palette"/></svg> Pengaturan</div>
-          <div class="m-item"><svg class="ic"><use href="#i-shield"/></svg> Tentang</div>
-        </div>
-        <div class="mock-main">
-          <div class="mock-card">
-            <div class="row">
-              <div>
-                <div class="row-title"><svg class="ic"><use href="#i-power"/></svg> Multi-Instance</div>
-                <div class="row-sub">Memegang penanda singleton Roblox agar jendela baru bisa terus dibuka.</div>
-              </div>
-              <span class="pill on">Aktif</span>
-            </div>
-            <div class="row">
-              <div>
-                <div class="row-title">Metode</div>
-              </div>
-              <span class="pill on">Default</span>&nbsp;<span class="pill">Handle64</span>
-            </div>
-            <div class="row">
-              <div>
-                <div class="row-title" style="font-size:15px">Multi-Instance Aktif</div>
-                <div class="row-sub">3 instance Roblox terdeteksi</div>
-              </div>
-              <span class="mock-cta"><svg class="ic"><use href="#i-power"/></svg> Buka Roblox</span>
-            </div>
-          </div>
-          <div class="mock-card">
-            <div class="row">
-              <div class="row-title"><svg class="ic"><use href="#i-refresh"/></svg> Proses Roblox <span class="pill on" style="margin-left:4px">3</span></div>
-              <span class="pill">Segarkan</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div class="shot-count"><strong id="shotName">Gelap</strong><span id="shotIdx">01 / 02</span></div>
     </div>
   </div>
 
@@ -547,6 +509,22 @@
         document.getElementById("downloadValue").textContent = fmt(downloads);
       }
     } catch (e) { /* biarkan — */ }
+  })();
+
+  // Toggle screenshot tema
+  (function () {
+    const shots = Array.from(document.querySelectorAll(".shot-frame .shot"));
+    const btns = Array.from(document.querySelectorAll(".shot-btn"));
+    const name = document.getElementById("shotName");
+    const idx = document.getElementById("shotIdx");
+    const pad = (n) => String(n + 1).padStart(2, "0");
+    function select(i) {
+      shots.forEach((s, j) => s.classList.toggle("active", i === j));
+      btns.forEach((b, j) => b.classList.toggle("active", i === j));
+      if (name) name.textContent = shots[i].dataset.name || "";
+      if (idx) idx.textContent = pad(i) + " / " + pad(shots.length - 1);
+    }
+    btns.forEach((b) => b.addEventListener("click", () => select(Number(b.dataset.shot))));
   })();
 
   // Reveal saat scroll
