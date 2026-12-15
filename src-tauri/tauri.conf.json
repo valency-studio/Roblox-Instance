@@ -1,5 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
+  "mainBinaryName": "Roblox Multi Instance",
   "productName": "Roblox Multi Instance",
   "version": "2.4.0",
   "identifier": "com.robolox.multi",

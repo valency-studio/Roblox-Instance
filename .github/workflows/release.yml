@@ -86,8 +86,10 @@ jobs:
             echo ""
             echo "### Instalasi / Installation"
             echo ""
-            echo "- Unduh file \`-setup.exe\` di bawah, jalankan, lalu buka aplikasi."
-            echo "- Download the \`-setup.exe\` file below, run it, then open the app."
+            echo "- **Portable (tanpa instal):** unduh \`Roblox Multi Instance.exe\`, langsung jalankan."
+            echo "- **Installer:** unduh file \`-setup.exe\`, jalankan (silent lewat update in-app)."
+            echo "- **Portable (no install):** download \`Roblox Multi Instance.exe\` and run it."
+            echo "- **Installer:** download the \`-setup.exe\` file below and run it."
           } > changelog.md
 
       - uses: actions/setup-node@v4
@@ -114,7 +116,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Roblox-Multi-Instance-${{ steps.meta.outputs.tag }}-windows-x64
-          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+          path: |
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/Roblox Multi Instance.exe
 
       - name: Create GitHub release
         if: steps.meta.outputs.should_release == 'true'
@@ -125,4 +129,6 @@ jobs:
           body_path: changelog.md
           draft: false
           prerelease: false
-          files: src-tauri/target/release/bundle/nsis/*-setup.exe
+          files: |
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/Roblox Multi Instance.exe

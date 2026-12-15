@@ -64,6 +64,11 @@ Rilis dibuat otomatis oleh workflow `.github/workflows/release.yml`. Changelog d
 | **Manual** (Actions → *Release* → *Run workflow*), input `tag` diisi | Rilis (ulang) tag yang diisi. |
 | **Manual**, input `tag` dikosongkan | Pakai versi aplikasi: jika tag/release-nya sudah ada, **release + tag lama dihapus lalu dibuat ulang**. |
 
+Setiap rilis berisi dua aset Windows x64:
+
+- **`Roblox Multi Instance.exe`** — single/portable exe, tanpa instal. Ini juga yang dipakai updater in-app.
+- **`...-setup.exe`** — installer NSIS (fallback updater jika exe tidak tersedia; dipasang silent `/S`).
+
 Cara memicu rilis: naikkan `version` di `Cargo.toml` + `tauri.conf.json` + `package.json` (bersamaan), commit, push ke `main` — release muncul sendiri. Versi aplikasi harus sama dengan tag (tanpa prefix `v`), karena pembaruan dalam aplikasi membandingkannya dengan tag rilis GitHub.
 
 ## Dokumentasi

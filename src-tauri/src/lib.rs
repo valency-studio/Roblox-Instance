@@ -472,6 +472,7 @@ mod updater {
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
     pub const REPO: &str = "valency-studio/Roblox-Instance";
+    pub const APP_EXE_NAME: &str = "Roblox Multi Instance.exe";
 
     fn run_ps(script: &str) -> Result<String, String> {
         let mut cmd = Command::new("powershell");
@@ -493,14 +494,16 @@ mod updater {
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 try {{
   $r = Invoke-RestMethod -Uri 'https://api.github.com/repos/{repo}/releases/latest' -Headers @{{ 'User-Agent' = 'rOBLOX-Multi' }} -UseBasicParsing
-  $asset = @($r.assets | Where-Object {{ $_.name -like '*-setup.exe' }})[0]
+  $asset = @($r.assets | Where-Object {{ $_.name -eq '{exe_name}' }})[0]
+  if (-not $asset) {{ $asset = @($r.assets | Where-Object {{ $_.name -like '*-setup.exe' }})[0] }}
   if (-not $asset) {{ $asset = @($r.assets | Where-Object {{ $_.name -like '*.exe' }})[0] }}
   $url = if ($asset) {{ $asset.browser_download_url }} else {{ '' }}
   $body = if ($r.body) {{ $r.body }} else {{ '' }}
   ConvertTo-Json -Compress -Depth 3 @{{ version = ($r.tag_name -replace '^v', ''); changelog = $body; url = $url }}
 }} catch {{ exit 1 }}
 ",
-            repo = REPO
+            repo = REPO,
+            exe_name = APP_EXE_NAME
         );
         let raw = run_ps(&script)?;
         let v: serde_json::Value = serde_json::from_str(raw.trim()).map_err(|e| e.to_string())?;
@@ -537,11 +540,74 @@ Invoke-WebRequest -Uri '{url}' -OutFile '{dest}' -UseBasicParsing
             .map_err(|e| e.to_string())?;
         Ok(())
     }
+
+    pub fn old_exe_path(target: &Path) -> PathBuf {
+        let mut p = target.as_os_str().to_os_string();
+        p.push(".old");
+        PathBuf::from(p)
+    }
+
+    // Hapus exe versi lama (.old) yang tersisa dari update sebelumnya.
+    pub fn cleanup_old_exe() {
+        if let Ok(exe) = std::env::current_exe() {
+            let old = old_exe_path(&exe);
+            if old.is_file() {
+                let _ = std::fs::remove_file(old);
+            }
+        }
+    }
+
+    // Update single-exe: tukar file exe yang sedang berjalan dengan yang baru
+    // di temp, lalu jalankan ulang aplikasi. Rename exe yang sedang berjalan
+    // diizinkan di Windows (delete tidak), jadi yang lama di-rename ke .old
+    // dan dibersihkan saat startup berikutnya.
+    pub fn replace_and_restart(src: &Path, target: &Path) -> Result<(), String> {
+        let old = old_exe_path(target);
+        if old.is_file() {
+            let _ = std::fs::remove_file(&old);
+        }
+        std::fs::rename(target, &old)
+            .map_err(|e| format!("gagal menyiapkan update: {e}"))?;
+        match std::fs::rename(src, target) {
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::CrossesDevices => {
+                if let Err(e2) = copy_file(src, target) {
+                    let _ = std::fs::rename(&old, target);
+                    return Err(format!("gagal memasang update: {e2}"));
+                }
+                let _ = std::fs::remove_file(src);
+            }
+            Err(e) => {
+                let _ = std::fs::rename(&old, target);
+                return Err(format!("gagal memasang update: {e}"));
+            }
+        }
+        Command::new(target)
+            .spawn()
+            .map_err(|e| format!("gagal menjalankan ulang aplikasi: {e}"))?;
+        Ok(())
+    }
+
+    fn copy_file(src: &Path, dest: &Path) -> std::io::Result<()> {
+        use std::io::{Read, Write};
+        let mut input = std::fs::File::open(src)?;
+        let mut output = std::fs::File::create(dest)?;
+        let mut buf = vec![0u8; 256 * 1024];
+        loop {
+            let n = input.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            output.write_all(&buf[..n])?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(not(windows))]
 mod updater {
     use std::path::{Path, PathBuf};
+    pub const APP_EXE_NAME: &str = "Roblox Multi Instance.exe";
     pub fn fetch_latest() -> Result<(String, String, String), String> {
         Err("Windows only".into())
     }
@@ -551,6 +617,10 @@ mod updater {
     pub fn run_installer(_path: &Path) -> Result<(), String> {
         Err("Windows only".into())
     }
+    pub fn replace_and_restart(_src: &Path, _target: &Path) -> Result<(), String> {
+        Err("Windows only".into())
+    }
+    pub fn cleanup_old_exe() {}
 }
 
 // ---------------------------------------------------------------------------
@@ -644,6 +714,7 @@ struct AppState {
     handles: StdMutex<Vec<isize>>,
     h64_monitor: StdMutex<Option<h64::Monitor>>,
     h64_verified: StdMutex<Option<(String, bool)>>,
+    update_kind: StdMutex<Option<String>>,
 }
 
 fn stop_h64(state: &AppState) {
@@ -1040,11 +1111,22 @@ fn is_newer(latest: &str, current: &str) -> bool {
     false
 }
 
-fn update_file() -> PathBuf {
-    let base = std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-    base.join("rOBLOX-Multi").join("update-setup.exe")
+fn update_file(kind: &str) -> PathBuf {
+    let temp = std::env::temp_dir();
+    if kind == "exe" {
+        temp.join("roblox-multi-instance-update.exe")
+    } else {
+        temp.join("roblox-multi-instance-update-setup.exe")
+    }
+}
+
+fn asset_kind(url: &str) -> &'static str {
+    let name = url.rsplit('/').next().unwrap_or("");
+    if name.eq_ignore_ascii_case(updater::APP_EXE_NAME) {
+        "exe"
+    } else {
+        "installer"
+    }
 }
 
 #[derive(Serialize)]
@@ -1071,25 +1153,44 @@ fn check_update() -> Result<UpdateInfo, String> {
 }
 
 #[tauri::command]
-fn download_update(url: String) -> Result<String, String> {
+fn download_update(state: State<'_, AppState>, url: String) -> Result<String, String> {
     let allowed = url.starts_with("https://github.com/")
         || url.starts_with("https://objects.githubusercontent.com/");
     if !allowed {
         return Err("URL not allowed".into());
     }
-    let dest = update_file();
+    let kind = asset_kind(&url);
+    let dest = update_file(kind);
     updater::download(&url, &dest)?;
+    if let Ok(mut g) = state.update_kind.lock() {
+        *g = Some(kind.to_string());
+    }
     Ok(dest.to_string_lossy().to_string())
 }
 
 #[tauri::command]
 fn install_update(state: State<'_, AppState>) -> Result<(), String> {
-    let path = update_file();
-    if !path.is_file() {
-        return Err("update_missing".into());
-    }
-    updater::run_installer(&path)?;
+    let kind = state
+        .update_kind
+        .lock()
+        .ok()
+        .and_then(|mut g| g.take())
+        .unwrap_or_else(|| "installer".to_string());
     cleanup(&state);
+    if kind == "exe" {
+        let src = update_file("exe");
+        if !src.is_file() {
+            return Err("update_missing".into());
+        }
+        let target = std::env::current_exe().map_err(|e| e.to_string())?;
+        updater::replace_and_restart(&src, &target)?;
+    } else {
+        let path = update_file("installer");
+        if !path.is_file() {
+            return Err("update_missing".into());
+        }
+        updater::run_installer(&path)?;
+    }
     std::process::exit(0);
 }
 
@@ -1116,6 +1217,7 @@ fn open_url(url: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    updater::cleanup_old_exe();
     let app = tauri::Builder::default()
         .manage(AppState::default())
         .manage(parse_startup())

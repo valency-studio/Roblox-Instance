@@ -54,9 +54,10 @@ Prinsip desain:
 
 ### `mod updater` — Update dalam aplikasi
 
-- `fetch_latest()` — PowerShell `Invoke-RestMethod` ke `https://api.github.com/repos/valency-studio/Roblox-Instance/releases/latest`; memilih aset `-setup.exe` (fallback `.exe` apa pun) dan mengembalikan `(versi, changelog, urlUnduh)` sebagai JSON.
-- `download(url, dest)` — `Invoke-WebRequest` ke `%APPDATA%\rOBLOX-Multi\update-setup.exe`.
-- `run_installer(path)` — `cmd /C start` installer secara detached dengan flag **`/S`** (NSIS silent install — tanpa dialog, otomatis).
+- `fetch_latest()` — PowerShell `Invoke-RestMethod` ke `https://api.github.com/repos/valency-studio/Roblox-Instance/releases/latest`; memilih aset **`Roblox Multi Instance.exe`** (single exe, prioritas) atau fallback `-setup.exe`/`.exe` apa pun, dan mengembalikan `(versi, changelog, urlUnduh)` sebagai JSON.
+- `download(url, dest)` — `Invoke-WebRequest` ke file temp: `%TEMP%\roblox-multi-instance-update.exe` (exe) atau `%TEMP%\roblox-multi-instance-update-setup.exe` (installer). Jenis aset disimpan di `AppState.update_kind`.
+- `run_installer(path)` — `cmd /C start` installer secara detached dengan flag **`/S`** (NSIS silent install — tanpa dialog, otomatis). Hanya fallback.
+- `replace_and_restart(src, target)` — update single-exe: rename exe berjalan → `<nama>.exe.old` (rename diizinkan saat proses hidup; delete tidak), pindahkan file temp ke lokasi exe (fallback copy+delete jika lintas drive; rollback jika gagal), lalu spawn exe baru. File `.old` dibersihkan saat startup berikutnya (`cleanup_old_exe()` di `run()`).
 - Perbandingan versi: `parse_version_parts()` + `is_newer()` membandingkan 3 komponen numerik (`x.y.z`) setelah membuang prefix `v`.
 - `download_update` menolak URL di luar allowlist `https://github.com/` dan `https://objects.githubusercontent.com/`.
 
@@ -95,8 +96,8 @@ Diparse sekali saat boot (`parse_startup`), diutamakan di atas settings tersimpa
 | `get_handle64_info`, `download_handle64` | Status & unduhan handle64.exe |
 | `set_always_on_top` | Pin jendela |
 | `check_update` | Ambil rilis terbaru GitHub, bandingkan versi, kembalikan `UpdateInfo` (`current`, `latest`, `available`, `changelog`, `downloadUrl`) |
-| `download_update(url)` | Unduh installer ke `%APPDATA%\rOBLOX-Multi\update-setup.exe` (allowlist URL GitHub) |
-| `install_update` | Jalankan installer, bersihkan state, lalu keluar dari aplikasi |
+| `download_update(url)` | Unduh aset update ke `%TEMP%` (allowlist URL GitHub); jenis aset (exe/installer) dicatat di `AppState.update_kind` |
+| `install_update` | exe: tukar file lalu jalankan ulang aplikasi; installer: silent `/S`. Selalu `cleanup` + keluar |
 | `open_url` | **Allowlist ketat:** hanya `https://www.roblox.com` dan `https://wearedevs.net` |
 
 Kode error yang dikenali UI: `admin_required`, `handle64_missing`, `handle64_untrusted`.
@@ -149,4 +150,5 @@ enable_multi("handle64")
 |---|---|
 | `tauri-settings.json` | Pengaturan pengguna (camelCase) |
 | `handle64.exe` | Binari Sysinternals, diverifikasi tanda tangan Microsoft |
-| `update-setup.exe` | Installer update yang diunduh in-app (ditimpa tiap unduhan) |
+
+File update sementara (`roblox-multi-instance-update*.exe`) berada di `%TEMP%`, bukan folder data.
