@@ -135,7 +135,13 @@ const I18N = {
     "toast.updateFail": "Gagal memeriksa pembaruan: {e}",
     "toast.downloadFail": "Gagal mengunduh update: {e}",
     "update.noInstaller": "Rilis terbaru tidak punya file installer.",
-    "update.changelogEmpty": "Tidak ada catatan perubahan."
+    "update.changelogEmpty": "Tidak ada catatan perubahan.",
+    "support.title": "Dukung Kami",
+    "support.sub": "via Trakteer",
+    "support.tip": "Buka halaman Trakteer untuk support/donasi",
+    "support.aboutTitle": "Dukung pengembangan aplikasi",
+    "support.aboutDesc": "Aplikasi ini gratis dan tanpa telemetri. Jika bermanfaat, dukung lewat Trakteer — bantuan kecilmu sangat berarti bagi proyek ini.",
+    "support.cta": "Dukung via Trakteer"
   },
   en: {
     "nav.home": "Home",
@@ -265,7 +271,13 @@ const I18N = {
     "toast.updateFail": "Update check failed: {e}",
     "toast.downloadFail": "Update download failed: {e}",
     "update.noInstaller": "The latest release has no installer file.",
-    "update.changelogEmpty": "No changelog available."
+    "update.changelogEmpty": "No changelog available.",
+    "support.title": "Support Us",
+    "support.sub": "via Trakteer",
+    "support.tip": "Open the Trakteer page to support/donate",
+    "support.aboutTitle": "Support the development",
+    "support.aboutDesc": "This app is free and telemetry-free. If it helps you, chip in via Trakteer — even a small tip means a lot for this project.",
+    "support.cta": "Support on Trakteer"
   }
 };
 

@@ -35,6 +35,7 @@
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/><path d="M18 8h1"/></symbol>
   </svg>
 
   <div id="app">
@@ -72,6 +73,20 @@
       </nav>
 
       <div class="side-foot">
+        <button
+          id="supportBtnSide"
+          class="side-support"
+          type="button"
+          data-url="https://trakteer.id/valencystudio/tip"
+          data-i18n-title="support.tip"
+        >
+          <span class="support-coffee"><svg class="ic"><use href="#i-coffee" /></svg></span>
+          <span class="support-text">
+            <span class="support-title" data-i18n="support.title">Dukung Kami</span>
+            <span class="support-sub" data-i18n="support.sub">via Trakteer</span>
+          </span>
+          <svg class="ic support-arrow"><use href="#i-arrow" /></svg>
+        </button>
         <div class="side-status">
           <svg class="ic"><use href="#i-power" /></svg>
           <div class="side-bottom-text">
@@ -426,6 +441,20 @@
                     </div>
                   </div>
                 </div>
+              </section>
+
+              <section class="about-section">
+                <button class="support-card" type="button" data-url="https://trakteer.id/valencystudio/tip" data-i18n-title="support.tip">
+                  <span class="support-card-icon"><svg class="ic"><use href="#i-coffee" /></svg></span>
+                  <span class="support-card-text">
+                    <span class="support-card-title" data-i18n="support.aboutTitle">Dukung pengembangan aplikasi</span>
+                    <span class="support-card-desc" data-i18n="support.aboutDesc">Aplikasi ini gratis dan tanpa telemetri. Jika bermanfaat, dukung lewat Trakteer — bantuan kecilmu sangat berarti bagi proyek ini.</span>
+                  </span>
+                  <span class="support-card-cta">
+                    <span data-i18n="support.cta">Dukung via Trakteer</span>
+                    <svg class="ic"><use href="#i-arrow" /></svg>
+                  </span>
+                </button>
               </section>
 
               <section class="about-section">

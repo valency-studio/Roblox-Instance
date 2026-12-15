@@ -1197,7 +1197,8 @@ fn install_update(state: State<'_, AppState>) -> Result<(), String> {
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
     let allowed = url.starts_with("https://www.roblox.com")
-        || url.starts_with("https://wearedevs.net");
+        || url.starts_with("https://wearedevs.net")
+        || url.starts_with("https://trakteer.id");
     if !allowed {
         return Err("URL not allowed".into());
     }
