@@ -530,8 +530,9 @@ Invoke-WebRequest -Uri '{url}' -OutFile '{dest}' -UseBasicParsing
     }
 
     pub fn run_installer(path: &Path) -> Result<(), String> {
+        // NSIS: /S = silent install (tanpa dialog, otomatis).
         Command::new("cmd")
-            .args(["/C", "start", "", path.to_string_lossy().as_ref()])
+            .args(["/C", "start", "", path.to_string_lossy().as_ref(), "/S"])
             .spawn()
             .map_err(|e| e.to_string())?;
         Ok(())

@@ -56,7 +56,7 @@ Prinsip desain:
 
 - `fetch_latest()` — PowerShell `Invoke-RestMethod` ke `https://api.github.com/repos/valency-studio/Roblox-Instance/releases/latest`; memilih aset `-setup.exe` (fallback `.exe` apa pun) dan mengembalikan `(versi, changelog, urlUnduh)` sebagai JSON.
 - `download(url, dest)` — `Invoke-WebRequest` ke `%APPDATA%\rOBLOX-Multi\update-setup.exe`.
-- `run_installer(path)` — `cmd /C start` installer secara detached.
+- `run_installer(path)` — `cmd /C start` installer secara detached dengan flag **`/S`** (NSIS silent install — tanpa dialog, otomatis).
 - Perbandingan versi: `parse_version_parts()` + `is_newer()` membandingkan 3 komponen numerik (`x.y.z`) setelah membuang prefix `v`.
 - `download_update` menolak URL di luar allowlist `https://github.com/` dan `https://objects.githubusercontent.com/`.
 

@@ -12,7 +12,7 @@ Aplikasi desktop Windows untuk membuka **beberapa jendela Roblox Player sekaligu
 - Menutup semua proses Roblox dengan satu klik (dengan konfirmasi opsional).
 - Daftar proses Roblox yang sedang berjalan, disegarkan otomatis tiap 2 detik.
 - Tema gelap/terang, warna aksen kustom, dan **dua bahasa: Indonesia (bawaan) dan Inggris**.
-- **Update dalam aplikasi** — aplikasi mengecek versi terbaru dari GitHub Releases saat dibuka (auto) atau lewat tombol **Cek pembaruan** di halaman Tentang (manual). Jika ada versi baru, muncul popup berisi **changelog**, lalu installer diunduh dan dijalankan langsung dari aplikasi — **tanpa membuka situs unduh**.
+- **Update dalam aplikasi** — aplikasi mengecek versi terbaru dari GitHub Releases saat dibuka (auto) atau lewat tombol **Cek pembaruan** di halaman Tentang (manual). Jika ada versi baru, muncul popup berisi **changelog**, lalu installer diunduh dan **diinstal secara otomatis/silent** dari aplikasi — tanpa membuka situs unduh dan tanpa dialog instalasi.
 - opsi perilaku: aktif otomatis saat aplikasi dibuka, tutup proses saat mengaktifkan, konfirmasi sebelum menutup proses, selalu di atas jendela lain.
 
 ## Cara Pakai
