@@ -98,7 +98,7 @@ Diparse sekali saat boot (`parse_startup`), diutamakan di atas settings tersimpa
 | `check_update` | Ambil rilis terbaru GitHub, bandingkan versi, kembalikan `UpdateInfo` (`current`, `latest`, `available`, `changelog`, `downloadUrl`) |
 | `download_update(url)` | Unduh aset update ke `%TEMP%` (allowlist URL GitHub); jenis aset (exe/installer) dicatat di `AppState.update_kind` |
 | `install_update` | exe: tukar file lalu jalankan ulang aplikasi; installer: silent `/S`. Selalu `cleanup` + keluar |
-| `open_url` | **Allowlist ketat:** hanya `https://www.roblox.com` dan `https://wearedevs.net` |
+| `open_url` | **Allowlist ketat:** hanya `https://www.roblox.com`, `https://wearedevs.net`, dan `https://trakteer.id` |
 
 Kode error yang dikenali UI: `admin_required`, `handle64_missing`, `handle64_untrusted`.
 

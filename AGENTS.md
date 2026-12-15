@@ -40,7 +40,7 @@ There are no tests and no linters. CI is a single GitHub Action (`.github/workfl
 - `AppState` — owns held mutex handles, the h64 monitor, and a cached signature-verification keyed by file path+size+mtime. Cleaned up on app exit (`RunEvent::ExitRequested`/`Exit`).
 - Startup CLI args parsed once: `--page=`, `--lang=`, `--mode=`, `--accent=`, `--popover=`.
 - All commands registered in `generate_handler!`: `get_startup`, `get_app_version`, `get_runtime_info`, `window_action`, `get_settings`, `save_settings`, `get_status`, `get_handle64_info`, `download_handle64`, `enable_multi`, `disable_multi`, `list_processes`, `kill_all`, `set_always_on_top`, `open_url`, `check_update`, `download_update`, `install_update`.
-- `open_url` intentionally allowlists only `https://www.roblox.com` and `https://wearedevs.net`; `download_update` only GitHub URLs — keep both restrictions.
+- `open_url` intentionally allowlists only `https://www.roblox.com`, `https://wearedevs.net`, and `https://trakteer.id`; `download_update` only GitHub URLs — keep all restrictions.
 - Commands return `Result<_, String>`; errors surface to the UI as machine-readable codes (`admin_required`, `handle64_missing`, `handle64_untrusted`) or free-form messages.
 
 ## Frontend (ui/)
