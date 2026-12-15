@@ -18,7 +18,7 @@ Dokumen ini menjelaskan bagaimana aplikasi bekerja dari dalam: modul Rust, IPC, 
 │                                                                 │
 │  mod win   → Win32: snapshot proses, terminate, mutex, admin    │
 │  mod h64   → handle64.exe: verifikasi, unduh, monitor thread    │
-│  Settings  → %APPDATA%\rOBLOX-Multi\tauri-settings.json         │
+│  Settings  → %APPDATA%\Roblox-Multi\tauri-settings.json         │
 │  AppState  → handle mutex + monitor + cache verifikasi tanda   │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -43,7 +43,7 @@ Prinsip desain:
 
 ### `mod h64` — Metode Handle64
 
-- `find_handle64()` — mencari `handle64.exe` di `%APPDATA%\rOBLOX-Multi\`, lalu di folder exe aplikasi.
+- `find_handle64()` — mencari `handle64.exe` di `%APPDATA%\Roblox-Multi\`, lalu di folder exe aplikasi.
 - `verify_signature()` — menjalankan PowerShell `Get-AuthenticodeSignature`; hanya diterima bila **Valid** dan penerbitnya `O=Microsoft Corporation`.
 - `download()` — skrip PowerShell sementara mengunduh `Handle.zip` dari Sysinternals, memverifikasi tanda tangan, lalu menyalin `handle64.exe`.
 - `Monitor` — thread latar yang tiap ~100 ms:
@@ -65,7 +65,7 @@ Prinsip desain:
 
 - Field: `mode` (dark/light), `accent` (`#rrggbb`), `lang` (id/en), `method` (default/handle64), `autoEnable`, `killOnEnable`, `confirmKill`, `alwaysOnTop`.
 - `sanitize()` memaksa nilai legal sebelum load/save — file settings yang rusak/korup selalu jatuh ke default.
-- Lokasi: `%APPDATA%\rOBLOX-Multi\tauri-settings.json`.
+- Lokasi: `%APPDATA%\Roblox-Multi\tauri-settings.json`.
 
 ### `AppState` & siklus hidup
 
@@ -144,7 +144,7 @@ enable_multi("handle64")
 - Langkah saat rilis: generate `changelog.md` dari `git log` antar tag (fallback 20 commit terakhir) → setup Node/Rust + cache → `npx tauri build --bundles nsis` → upload artifact installer → GitHub Release via `softprops/action-gh-release` dengan `changelog.md` sebagai body dan `-setup.exe` sebagai lampiran.
 - `bundle.active` tetap `false` di `tauri.conf.json`; bundling NSIS hanya aktif lewat flag `--bundles nsis` di CI.
 
-## File Data di `%APPDATA%\rOBLOX-Multi\`
+## File Data di `%APPDATA%\Roblox-Multi\`
 
 | File | Isi |
 |---|---|

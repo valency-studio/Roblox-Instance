@@ -35,7 +35,7 @@ npm run dev        # mode pengembangan
 npm run build      # build rilis (tauri build)
 ```
 
-> Mode Handle64 memerlukan aplikasi dijalankan sebagai Administrator. `handle64.exe` diunduh ke `%APPDATA%\rOBLOX-Multi\` dan diverifikasi tanda tangan Microsoft sebelum dipakai.
+> Mode Handle64 memerlukan aplikasi dijalankan sebagai Administrator. `handle64.exe` diunduh ke `%APPDATA%\Roblox-Multi\` dan diverifikasi tanda tangan Microsoft sebelum dipakai.
 
 ## Struktur Proyek
 

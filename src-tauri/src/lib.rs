@@ -204,7 +204,7 @@ mod h64 {
         let base = std::env::var_os("APPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-        base.join("rOBLOX-Multi")
+        base.join("Roblox-Multi")
     }
 
     pub fn find_handle64() -> Option<PathBuf> {
@@ -493,7 +493,7 @@ mod updater {
             "$ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 try {{
-  $r = Invoke-RestMethod -Uri 'https://api.github.com/repos/{repo}/releases/latest' -Headers @{{ 'User-Agent' = 'rOBLOX-Multi' }} -UseBasicParsing
+  $r = Invoke-RestMethod -Uri 'https://api.github.com/repos/{repo}/releases/latest' -Headers @{{ 'User-Agent' = 'Roblox-Multi' }} -UseBasicParsing
   $asset = @($r.assets | Where-Object {{ $_.name -eq '{exe_name}' }})[0]
   if (-not $asset) {{ $asset = @($r.assets | Where-Object {{ $_.name -like '*-setup.exe' }})[0] }}
   if (-not $asset) {{ $asset = @($r.assets | Where-Object {{ $_.name -like '*.exe' }})[0] }}
@@ -702,7 +702,7 @@ fn settings_path() -> PathBuf {
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-    base.join("rOBLOX-Multi").join("tauri-settings.json")
+    base.join("Roblox-Multi").join("tauri-settings.json")
 }
 
 // ---------------------------------------------------------------------------

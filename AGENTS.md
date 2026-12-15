@@ -11,7 +11,7 @@ Related docs: `README.md` (user-facing overview, Indonesian) and `ARCHITECTURE.m
 Two multi-instance methods:
 
 - **`default`** — the app holds named Windows mutexes (`ROBLOX_singletonMutex`, `ROBLOX_singletonEvent`) so Roblox's singleton check fails and new launches open additional windows. No admin rights needed.
-- **`handle64`** — a background monitor thread runs Sysinternals `handle64.exe -p <pid> -a` against each `RobloxPlayerBeta.exe` process and force-closes (`-c <handle> -y`) any singleton handle it finds. Requires admin privileges and a Microsoft-signed `handle64.exe` (downloaded on demand from Sysinternals into `%APPDATA%\rOBLOX-Multi\`).
+- **`handle64`** — a background monitor thread runs Sysinternals `handle64.exe -p <pid> -a` against each `RobloxPlayerBeta.exe` process and force-closes (`-c <handle> -y`) any singleton handle it finds. Requires admin privileges and a Microsoft-signed `handle64.exe` (downloaded on demand from Sysinternals into `%APPDATA%\Roblox-Multi\`).
 
 ## Repository layout
 
@@ -36,7 +36,7 @@ There are no tests and no linters. CI is a single GitHub Action (`.github/workfl
 - `mod win` — Windows-only Win32 helpers via `windows-sys 0.59`: process listing/killing (`CreateToolhelp32Snapshot`, `TerminateProcess`), named mutex creation, admin check. Tracked targets: `RobloxPlayerBeta.exe`, `RobloxCrashHandler.exe`, `RobloxPlayerLauncher.exe`. A `#[cfg(not(windows))]` stub keeps it compiling elsewhere.
 - `mod h64` — handle64 discovery, Authenticode verification (via PowerShell `Get-AuthenticodeSignature`, checks signer is Microsoft), download, and the `Monitor` type with stop-flag + current-PID tracking so child processes are killed on shutdown. Also has a non-Windows stub.
 - `mod updater` — in-app updates: PowerShell `Invoke-RestMethod` against the GitHub `releases/latest` API. Asset preference: **`Roblox Multi Instance.exe`** (single exe — matches `mainBinaryName` in `tauri.conf.json`), fallback `-setup.exe`. Single-exe updates download to `%TEMP%`, then `replace_and_restart()` renames the running exe to `.old`, moves the new file into place, and relaunches (`.old` is cleaned up on next startup). Installer fallback runs with `/S` (NSIS silent). `is_newer()` compares 3 numeric version parts. `download_update` allowlists only GitHub URLs.
-- `Settings` — serde struct with camelCase JSON, persisted to `%APPDATA%\rOBLOX-Multi\tauri-settings.json`; `sanitize()` clamps all values (`mode` dark/light, `lang` id/en, `method` default/handle64, accent must be `#rrggbb`).
+- `Settings` — serde struct with camelCase JSON, persisted to `%APPDATA%\Roblox-Multi\tauri-settings.json`; `sanitize()` clamps all values (`mode` dark/light, `lang` id/en, `method` default/handle64, accent must be `#rrggbb`).
 - `AppState` — owns held mutex handles, the h64 monitor, and a cached signature-verification keyed by file path+size+mtime. Cleaned up on app exit (`RunEvent::ExitRequested`/`Exit`).
 - Startup CLI args parsed once: `--page=`, `--lang=`, `--mode=`, `--accent=`, `--popover=`.
 - All commands registered in `generate_handler!`: `get_startup`, `get_app_version`, `get_runtime_info`, `window_action`, `get_settings`, `save_settings`, `get_status`, `get_handle64_info`, `download_handle64`, `enable_multi`, `disable_multi`, `list_processes`, `kill_all`, `set_always_on_top`, `open_url`, `check_update`, `download_update`, `install_update`.
