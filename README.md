@@ -71,6 +71,10 @@ Setiap rilis berisi dua aset Windows x64:
 
 Cara memicu rilis: naikkan `version` di `Cargo.toml` + `tauri.conf.json` + `package.json` (bersamaan), commit, push ke `main` — release muncul sendiri. Versi aplikasi harus sama dengan tag (tanpa prefix `v`), karena pembaruan dalam aplikasi membandingkannya dengan tag rilis GitHub.
 
+## Situs Web
+
+Landing page resmi: **https://valency-studio.github.io/Roblox-Instance/** — sumbernya di branch `pages` (branch terpisah, hanya berisi `index.html` + `icon.png`, tanpa build step).
+
 ## Dokumentasi
 
 - **[ARCHITECTURE.md](ARCHITECTURE.md)** — arsitektur lengkap: modul Rust, IPC, alur kedua metode, penyimpanan pengaturan.
