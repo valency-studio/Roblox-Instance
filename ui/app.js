@@ -1,4 +1,4 @@
-/* rOBLOX Multi Instance - frontend (tanpa bundler) */
+/* Roblox Multi Instance - frontend (tanpa bundler) */
 
 const { invoke } = window.__TAURI__.core;
 

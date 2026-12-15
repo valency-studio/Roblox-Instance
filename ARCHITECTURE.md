@@ -1,4 +1,4 @@
-# Arsitektur — rOBLOX Multi Instance
+# Arsitektur — Roblox Multi Instance
 
 Dokumen ini menjelaskan bagaimana aplikasi bekerja dari dalam: modul Rust, IPC, kedua metode multi-instance, dan alur frontend.
 
@@ -137,8 +137,10 @@ enable_multi("handle64")
 
 ## CI — GitHub Actions (`.github/workflows/release.yml`)
 
-- Trigger: push tag `v*`, atau *workflow_dispatch* (input `tag` opsional — kosong = build tanpa rilis).
-- Langkah: resolve tag → generate `changelog.md` dari `git log` antar tag (fallback 20 commit terakhir) → setup Node/Rust + cache → `npx tauri build --bundles nsis` → upload artifact installer → (jika tag) buat GitHub Release via `softprops/action-gh-release` dengan `changelog.md` sebagai body dan `-setup.exe` sebagai lampiran.
+- Trigger: push ke `main`, push tag `v*`, atau *workflow_dispatch* (input `tag` opsional).
+- Logika tag: dispatch dengan input → pakai input (recreate); dispatch tanpa input → `v<versi Cargo.toml>` (recreate); push tag → tag itu (recreate); push `main` → `v<versi>` tapi **skip jika tag/release sudah ada** (auto).
+- *Recreate* = `gh release delete --cleanup-tag` + hapus tag remote, lalu build & rilis ulang.
+- Langkah saat rilis: generate `changelog.md` dari `git log` antar tag (fallback 20 commit terakhir) → setup Node/Rust + cache → `npx tauri build --bundles nsis` → upload artifact installer → GitHub Release via `softprops/action-gh-release` dengan `changelog.md` sebagai body dan `-setup.exe` sebagai lampiran.
 - `bundle.active` tetap `false` di `tauri.conf.json`; bundling NSIS hanya aktif lewat flag `--bundles nsis` di CI.
 
 ## File Data di `%APPDATA%\rOBLOX-Multi\`

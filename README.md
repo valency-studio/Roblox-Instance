@@ -1,4 +1,4 @@
-# rOBLOX Multi Instance
+# Roblox Multi Instance
 
 Aplikasi desktop Windows untuk membuka **beberapa jendela Roblox Player sekaligus** di satu komputer. Dibangun dengan [Tauri 2](https://tauri.app) (Rust + WebView2), tanpa framework frontend — cukup HTML, CSS, dan JavaScript murni.
 
@@ -55,12 +55,16 @@ npm run build      # build rilis (tauri build)
 
 ## Rilis (GitHub Actions)
 
-Rilis dibuat otomatis oleh workflow `.github/workflows/release.yml`:
+Rilis dibuat otomatis oleh workflow `.github/workflows/release.yml`. Changelog diisi otomatis dari `git log` antar tag.
 
-1. **Push tag** `v*` (mis. `git tag v2.3.0 && git push origin v2.3.0`) → build installer NSIS di runner Windows, generate changelog dari `git log` antar tag, lalu publikasikan GitHub Release dengan file `-setup.exe` terlampir.
-2. **Manual** (tab Actions → *Release* → *Run workflow*): isi input `tag` untuk sekaligus rilis, atau kosongkan untuk build saja (installer tersedia sebagai artifact workflow).
+| Cara | Perilaku |
+|---|---|
+| **Push ke `main`** dengan versi aplikasi berubah | Rilis otomatis: tag `v<versi>` dibuat bila belum pernah dirilis. Versi sama = workflow jalan tapi skip (hemis CI). |
+| **Push tag** `v*` | Rilis (ulang) tag tersebut. |
+| **Manual** (Actions → *Release* → *Run workflow*), input `tag` diisi | Rilis (ulang) tag yang diisi. |
+| **Manual**, input `tag` dikosongkan | Pakai versi aplikasi: jika tag/release-nya sudah ada, **release + tag lama dihapus lalu dibuat ulang**. |
 
-Changelog release diisi otomatis dari commit antara tag sebelumnya dan tag yang rilis — tulis pesan commit yang jelas. Versi di `Cargo.toml`/`tauri.conf.json`/`package.json` harus sama dengan tag (tanpa prefix `v`), karena pembaruan dalam aplikasi membandingkannya dengan tag rilis GitHub.
+Cara memicu rilis: naikkan `version` di `Cargo.toml` + `tauri.conf.json` + `package.json` (bersamaan), commit, push ke `main` — release muncul sendiri. Versi aplikasi harus sama dengan tag (tanpa prefix `v`), karena pembaruan dalam aplikasi membandingkannya dengan tag rilis GitHub.
 
 ## Dokumentasi
 

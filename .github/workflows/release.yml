@@ -1,13 +1,19 @@
 name: Release
 
+# Trigger:
+#  - push tag v*            -> rilis ulang tag tersebut (hapus release+tag lama, buat baru)
+#  - push ke main           -> rilis otomatis JIKA versi aplikasi berubah dan tag v<versi> belum ada
+#  - workflow_dispatch      -> isi tag untuk rilis ulang tag itu; kosongkan untuk pakai
+#                              versi aplikasi (hapus release+tag lama bila ada, lalu buat ulang)
 on:
   push:
+    branches: [main]
     tags:
       - "v*"
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag rilis (mis. v2.3.0). Kosongkan untuk build tanpa rilis."
+        description: "Tag rilis (mis. v2.4.0). Kosongkan = pakai versi aplikasi."
         required: false
         type: string
 
@@ -25,24 +31,51 @@ jobs:
       - name: Resolve release tag
         id: meta
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          app_version() { grep -m1 '^version' src-tauri/Cargo.toml | sed 's/.*"\(.*\)".*/\1/'; }
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            MODE="recreate"
             TAG="${{ github.event.inputs.tag }}"
-          else
+            if [ -z "$TAG" ]; then TAG="v$(app_version)"; fi
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            MODE="recreate"
             TAG="${GITHUB_REF_NAME}"
+          else
+            MODE="auto"
+            TAG="v$(app_version)"
           fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          # auto (push ke main): hanya rilis jika tag belum pernah dibuat
+          if [ "$MODE" = "auto" ] && \
+             { gh release view "$TAG" >/dev/null 2>&1 || \
+               git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; }; then
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            echo "Tag $TAG sudah pernah dirilis — skip."
+          else
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Delete existing release & tag
+        if: steps.meta.outputs.mode == 'recreate' && steps.meta.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          echo "Menghapus rilis & tag lama: $TAG"
+          gh release delete "$TAG" --cleanup-tag --yes 2>/dev/null || true
+          git push origin ":refs/tags/$TAG" 2>/dev/null || true
 
       - name: Generate changelog
+        if: steps.meta.outputs.should_release == 'true'
         shell: bash
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          if [ -z "$TAG" ]; then
-            TAG="v$(grep -m1 '^version' src-tauri/Cargo.toml | sed 's/.*"\(.*\)".*/\1/')"
-          fi
           PREV=$(git tag --sort=-v:refname | grep -A1 -x "$TAG" | tail -n1 || true)
           {
-            echo "## rOBLOX Multi ${TAG}"
+            echo "## Roblox Multi Instance ${TAG}"
             echo ""
             if [ -n "$PREV" ] && [ "$PREV" != "$TAG" ]; then
               git log "${PREV}..${TAG}" --no-merges --pretty=format:'- %s (%h)'
@@ -58,31 +91,37 @@ jobs:
           } > changelog.md
 
       - uses: actions/setup-node@v4
+        if: steps.meta.outputs.should_release == 'true'
         with:
           node-version: 20
 
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.meta.outputs.should_release == 'true'
 
       - uses: Swatinem/rust-cache@v2
+        if: steps.meta.outputs.should_release == 'true'
 
       - name: Install frontend CLI deps
+        if: steps.meta.outputs.should_release == 'true'
         run: npm ci
 
       - name: Build Windows installer (NSIS)
+        if: steps.meta.outputs.should_release == 'true'
         run: npx tauri build --bundles nsis
 
       - name: Upload installer artifact
+        if: steps.meta.outputs.should_release == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: rOBLOX-Multi-${{ steps.meta.outputs.tag }}-windows-x64
+          name: Roblox-Multi-Instance-${{ steps.meta.outputs.tag }}-windows-x64
           path: src-tauri/target/release/bundle/nsis/*-setup.exe
 
       - name: Create GitHub release
-        if: github.event_name == 'push' || github.event.inputs.tag != ''
+        if: steps.meta.outputs.should_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          name: rOBLOX Multi ${{ steps.meta.outputs.tag }}
+          name: Roblox Multi Instance ${{ steps.meta.outputs.tag }}
           body_path: changelog.md
           draft: false
           prerelease: false

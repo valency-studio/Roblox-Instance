@@ -4,7 +4,7 @@ Guidance for coding agents working in this repository.
 
 ## Project overview
 
-**rOBLOX Multi Instance** — a Windows desktop app (Tauri 2) that lets the user run multiple Roblox Player instances simultaneously. Version 2.3.0.
+**Roblox Multi Instance** — a Windows desktop app (Tauri 2) that lets the user run multiple Roblox Player instances simultaneously. Version 2.4.0.
 
 Related docs: `README.md` (user-facing overview, Indonesian) and `ARCHITECTURE.md` (detailed backend/frontend architecture, Indonesian). This file is the agent-oriented quick reference.
 
@@ -29,7 +29,7 @@ ui/                   Frontend — plain static files, NO bundler/framework
   style.css           ~1700 lines, theme via CSS variables
 ```
 
-There are no tests and no linters. CI is a single GitHub Action (`.github/workflows/release.yml`) that builds the NSIS installer and publishes a GitHub release with an auto-generated changelog; it triggers on `v*` tags or manually via workflow_dispatch.
+There are no tests and no linters. CI is a single GitHub Action (`.github/workflows/release.yml`) that builds the NSIS installer and publishes a GitHub release with an auto-generated changelog. It triggers on pushes to `main` (releases automatically when the app version changes and `v<version>` doesn't exist yet), on `v*` tag pushes, and via workflow_dispatch. Dispatch/tag builds delete any existing release+tag for the resolved tag and recreate it.
 
 ## Backend (src-tauri/src/lib.rs)
 
@@ -56,5 +56,5 @@ There are no tests and no linters. CI is a single GitHub Action (`.github/workfl
 - serde structs use `#[serde(rename_all = "camelCase")]` so Rust snake_case matches JS camelCase across the IPC boundary.
 - Prefer editing `src-tauri/src/lib.rs` and the `ui/` files in place; the backend is deliberately one file.
 - Don't enable `bundle.active` or add a frontend bundler unless asked — the app is intentionally bundler-free. CI passes `--bundles nsis` explicitly, so keep `bundle.active: false` in `tauri.conf.json`.
-- Releases: bump `version` in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `package.json` together, then tag `v<version>` — the in-app updater compares its build version against GitHub release tags, so they must match.
+- Releases: bump `version` in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `package.json` together and push to `main` — the action then releases `v<version>` automatically (skips when that tag already exists). The in-app updater compares its build version against GitHub release tags, so they must match.
 - Verify changes with `npm run dev` (requires Rust toolchain + WebView2 on Windows); there is no automated test suite.
