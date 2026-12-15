@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>rOBLOX Multi Instance</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Ikon (gaya lucide, garis 2px) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+  </svg>
+
+  <div id="app">
+    <!-- ================= Bilah sisi ================= -->
+    <aside class="sidebar">
+      <div class="side-head">
+        <div class="side-brand" id="sideBrand">
+          <img src="icon.png" class="side-logo" alt="" draggable="false" />
+          <div class="side-meta">
+            <span class="side-name" title="rOBLOX Multi Instance">rOBLOX Multi</span>
+            <div class="side-sub">
+              <span id="sideDot" class="dot off"></span>
+              <span id="sideVersion" class="side-version">v2.1.0</span>
+            </div>
+          </div>
+        </div>
+        <button id="collapseBtn" class="icon-btn sm collapse-btn" type="button" data-i18n-title="nav.collapse">
+          <svg class="ic"><use href="#i-chevron-left" /></svg>
+        </button>
+      </div>
+
+      <nav class="side-nav">
+        <button class="nav-item active" data-page="home" type="button">
+          <svg class="ic"><use href="#i-power" /></svg>
+          <span class="nav-label" data-i18n="nav.home">Beranda</span>
+        </button>
+        <button class="nav-item" data-page="settings" type="button">
+          <svg class="ic"><use href="#i-settings" /></svg>
+          <span class="nav-label" data-i18n="nav.settings">Pengaturan</span>
+        </button>
+        <button class="nav-item" data-page="about" type="button">
+          <svg class="ic"><use href="#i-info" /></svg>
+          <span class="nav-label" data-i18n="nav.about">Tentang</span>
+        </button>
+      </nav>
+
+      <div class="side-foot">
+        <div class="side-status">
+          <svg class="ic"><use href="#i-power" /></svg>
+          <div class="side-bottom-text">
+            <span class="side-bottom-title" data-i18n="side.title">Multi-Instance</span>
+            <span id="sideHeld" class="side-bottom-sub">0 instance</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ================= Kolom utama ================= -->
+    <div class="main-col">
+      <header class="titlebar" id="titlebar">
+        <div class="tb-context">
+          <svg class="ic"><use id="tbIcon" href="#i-power" /></svg>
+          <span id="tbLabel" data-i18n="nav.home">Beranda</span>
+        </div>
+        <div class="tb-actions">
+          <div class="tb-sep"></div>
+          <button id="minBtn" class="icon-btn" type="button" data-i18n-title="tb.minimize">
+            <svg class="ic"><use href="#i-minus" /></svg>
+          </button>
+          <button id="pinBtn" class="icon-btn" type="button" data-i18n-title="tb.pin">
+            <svg class="ic"><use href="#i-pin" /></svg>
+          </button>
+          <button id="closeBtn" class="icon-btn close" type="button" data-i18n-title="tb.close">
+            <svg class="ic"><use href="#i-x" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="views">
+        <!-- ======================= BERANDA ======================= -->
+        <section id="page-home" class="view active">
+          <header class="view-head">
+            <h1 data-i18n="home.title">Beranda</h1>
+            <p data-i18n="home.subtitle">Panel kontrol multi-instance Roblox.</p>
+          </header>
+          <div class="view-body">
+            <div class="view-inner">
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-head-main">
+                    <div class="card-title">
+                      <svg class="ic"><use href="#i-power" /></svg>
+                      <span data-i18n="home.powerTitle">Multi-Instance</span>
+                    </div>
+                    <p class="card-desc" data-i18n="home.powerDesc">Pegang penanda singleton Roblox atau tutup handle singleton tiap proses supaya kamu bisa membuka beberapa jendela game sekaligus.</p>
+                  </div>
+                  <span id="statusPill" class="badge off">
+                    <i></i>
+                    <span id="statusText" data-i18n="status.off">Nonaktif</span>
+                  </span>
+                </div>
+                <div class="method-band">
+                  <div class="method-head">
+                    <div class="row-text">
+                      <div class="row-title" data-i18n="method.title">Metode</div>
+                      <p class="method-desc" id="methodDesc"></p>
+                    </div>
+                    <div class="method-options" id="methodSeg" role="radiogroup" data-i18n-aria="method.title">
+                      <button class="method-opt active" type="button" data-method="default" role="radio" aria-checked="true">
+                        <i class="radio"></i>
+                        <span>Default</span>
+                      </button>
+                      <button class="method-opt" type="button" data-method="handle64" role="radio" aria-checked="false">
+                        <i class="radio"></i>
+                        <span>Handle64</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="method-h64" id="h64Box" hidden>
+                    <div class="h64-row">
+                      <span class="mono h64-state" id="h64State">[handle64]</span>
+                      <button id="h64Download" class="btn outline sm" type="button">
+                        <svg class="ic"><use id="h64Icon" href="#i-download" /></svg>
+                        <span id="h64BtnLabel">Unduh Handle64</span>
+                      </button>
+                    </div>
+                    <p class="h64-admin" id="h64Admin"></p>
+                  </div>
+                </div>
+                <div class="hero-body">
+                  <div class="hero-text">
+                    <h2 id="heroTitle" data-i18n="hero.offTitle">Multi-Instance Nonaktif</h2>
+                    <p id="heroDesc" data-i18n="hero.offDesc">Aktifkan dulu, lalu buka Roblox lebih dari sekali.</p>
+                  </div>
+                  <div class="hero-actions">
+                    <button id="toggleBtn" class="btn primary" type="button">
+                      <svg class="ic"><use href="#i-power" /></svg>
+                      <span id="toggleLabel" data-i18n="btn.enable">Aktifkan Multi-Instance</span>
+                    </button>
+                    <button id="openBtn" class="btn outline" type="button">
+                      <svg class="ic"><use href="#i-external" /></svg>
+                      <span data-i18n="btn.open">Buka Roblox</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="card">
+                  <div class="card-head">
+                    <div class="card-head-main">
+                      <div class="card-title">
+                        <svg class="ic"><use href="#i-activity" /></svg>
+                        <span data-i18n="proc.title">Proses Roblox</span>
+                        <span id="procCount" class="count-badge">0</span>
+                      </div>
+                    </div>
+                    <button id="refreshBtn" class="btn ghost sm" type="button">
+                      <svg class="ic"><use href="#i-refresh" /></svg>
+                      <span data-i18n="proc.refresh">Segarkan</span>
+                    </button>
+                  </div>
+                  <div id="procList" class="proc-list"></div>
+                  <div class="card-foot">
+                    <button id="killBtn" class="btn danger sm" type="button">
+                      <svg class="ic"><use href="#i-x" /></svg>
+                      <span id="killLabel" data-i18n="proc.kill">Tutup Semua Proses</span>
+                    </button>
+                    <span id="killHint" class="hint" hidden data-i18n="proc.confirm">Klik lagi untuk konfirmasi</span>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <div class="card-head">
+                    <div class="card-head-main">
+                      <div class="card-title">
+                        <svg class="ic"><use href="#i-book" /></svg>
+                        <span data-i18n="guide.title">Cara Pakai</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="steps">
+                    <div class="step">
+                      <span class="step-num">1</span>
+                      <div>
+                        <strong data-i18n="guide.s1t">Aktifkan multi-instance</strong>
+                        <p id="guideS1d" data-i18n="guide.s1d">Klik Aktifkan Multi-Instance. Aplikasi memegang dua penanda singleton Roblox.</p>
+                      </div>
+                    </div>
+                    <div class="step">
+                      <span class="step-num">2</span>
+                      <div>
+                        <strong data-i18n="guide.s2t">Buka Roblox</strong>
+                        <p data-i18n="guide.s2d">Jalankan Roblox seperti biasa, lalu buka lagi untuk jendela kedua.</p>
+                      </div>
+                    </div>
+                    <div class="step">
+                      <span class="step-num">3</span>
+                      <div>
+                        <strong data-i18n="guide.s3t">Biarkan tetap terbuka</strong>
+                        <p data-i18n="guide.s3d">Jangan tutup aplikasi ini selama kamu bermain.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================= PENGATURAN ======================= -->
+        <section id="page-settings" class="view">
+          <header class="view-head">
+            <h1 data-i18n="settings.title">Pengaturan</h1>
+            <p data-i18n="settings.subtitle">Sesuaikan tampilan dan perilaku aplikasi.</p>
+          </header>
+          <div class="view-body">
+            <div class="view-inner">
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-head-main">
+                    <div class="card-title">
+                      <svg class="ic"><use href="#i-palette" /></svg>
+                      <span data-i18n="settings.appearance">Tampilan</span>
+                    </div>
+                    <p class="card-desc" data-i18n="settings.appearanceDesc">Sesuaikan tema warna, warna aksen, dan bahasa tampilan.</p>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div class="row">
+                    <div class="row-text">
+                      <div class="row-title" data-i18n="settings.theme">Tema</div>
+                      <p class="row-desc" data-i18n="settings.themeDesc">Pilih tampilan terang atau gelap.</p>
+                    </div>
+                    <div class="segmented" id="modeSeg">
+                      <button type="button" data-mode="light">
+                        <svg class="ic"><use href="#i-sun" /></svg>
+                        <span data-i18n="settings.themeLight">Terang</span>
+                      </button>
+                      <button type="button" data-mode="dark">
+                        <svg class="ic"><use href="#i-moon" /></svg>
+                        <span data-i18n="settings.themeDark">Gelap</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="row">
+                    <div class="row-text">
+                      <div class="row-title" data-i18n="settings.accent">Warna Aksen</div>
+                      <p class="row-desc" data-i18n="settings.accentDesc">Warna utama untuk tombol, ikon, dan sorotan.</p>
+                    </div>
+                    <div class="accent-control">
+                      <span id="accentHex" class="mono hex-label">#10B981</span>
+                      <button id="accentBtn" class="swatch-btn" type="button" data-i18n-title="settings.accent" aria-haspopup="dialog"></button>
+                    </div>
+                  </div>
+
+                  <div class="row">
+                    <div class="row-text">
+                      <div class="row-title" data-i18n="settings.language">Bahasa</div>
+                      <p class="row-desc" data-i18n="settings.languageDesc">Bahasa yang dipakai di seluruh aplikasi.</p>
+                    </div>
+                    <div class="select-wrap">
+                      <button id="langBtn" class="select-btn" type="button" aria-haspopup="listbox">
+                        <span id="langValue">Bahasa Indonesia</span>
+                        <svg class="ic"><use href="#i-chevron-down" /></svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-head-main">
+                    <div class="card-title">
+                      <svg class="ic"><use href="#i-sliders" /></svg>
+                      <span data-i18n="settings.behavior">Perilaku</span>
+                    </div>
+                    <p class="card-desc" data-i18n="settings.behaviorDesc">Atur cara aplikasi bekerja dengan Roblox.</p>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div class="row">
+                    <div class="row-text">
+                      <div class="row-title" data-i18n="opt.auto">Aktifkan otomatis saat aplikasi dibuka</div>
+                      <p class="row-desc" data-i18n="opt.autoDesc">Aplikasi langsung memegang penanda singleton saat mulai.</p>
+                    </div>
+                    <button class="switch" data-setting="autoEnable" role="switch" type="button"></button>
+                  </div>
+                  <div class="row">
+                    <div class="row-text">
+                      <div class="row-title" data-i18n="opt.kill">Tutup proses Roblox saat mengaktifkan</div>
+                      <p class="row-desc" data-i18n="opt.killDesc">Mulai bersih dulu, sama seperti aplikasi aslinya.</p>
+                    </div>
+                    <button class="switch" data-setting="killOnEnable" role="switch" type="button"></button>
+                  </div>
+                  <div class="row">
+                    <div class="row-text">
+                      <div class="row-title" data-i18n="opt.confirm">Minta konfirmasi sebelum menutup proses</div>
+                      <p class="row-desc" data-i18n="opt.confirmDesc">Tombol tutup butuh klik kedua untuk konfirmasi.</p>
+                    </div>
+                    <button class="switch" data-setting="confirmKill" role="switch" type="button"></button>
+                  </div>
+                  <div class="row">
+                    <div class="row-text">
+                      <div class="row-title" data-i18n="opt.top">Selalu di atas jendela lain</div>
+                      <p class="row-desc" data-i18n="opt.topDesc">Jaga jendela ini tetap terlihat di atas jendela lain.</p>
+                    </div>
+                    <button class="switch" data-setting="alwaysOnTop" role="switch" type="button"></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================= TENTANG ======================= -->
+        <section id="page-about" class="view">
+          <header class="view-head">
+            <h1 data-i18n="about.title">Tentang</h1>
+            <p data-i18n="about.subtitle">Apa aplikasi ini, dan bagaimana cara kerjanya.</p>
+          </header>
+          <div class="view-body">
+            <div class="view-inner about">
+              <section class="card about-hero">
+                <img src="icon.png" class="about-icon" alt="" draggable="false" />
+                <div class="about-hero-main">
+                  <h2>rOBLOX Multi Instance</h2>
+                  <p class="about-blurb" data-i18n="about.blurb">Alat desktop kecil untuk membuka beberapa jendela Roblox di satu komputer. Aplikasi memegang penanda singleton Roblox, jadi kamu bisa membuka lebih dari satu jendela game tanpa mengubah file apa pun.</p>
+                  <div class="about-chips">
+                    <span id="aboutVersionChip" class="chip mono">v—</span>
+                    <span class="chip" data-i18n="about.licenseChip">Gratis</span>
+                  </div>
+                </div>
+              </section>
+
+              <section class="about-section">
+                <h3 class="section-title" data-i18n="about.highlights">Sorotan</h3>
+                <ul class="highlights">
+                  <li>
+                    <svg class="ic"><use href="#i-sparkles" /></svg>
+                    <span data-i18n="about.h1">Dua penanda singleton Roblox dipegang otomatis, jadi beberapa jendela game bisa terbuka bersamaan.</span>
+                  </li>
+                  <li>
+                    <svg class="ic"><use href="#i-zap" /></svg>
+                    <span data-i18n="about.h2">Satu klik untuk mengaktifkan, menutup proses Roblox dengan rapi, dan membuka Roblox.</span>
+                  </li>
+                  <li>
+                    <svg class="ic"><use href="#i-shield" /></svg>
+                    <span data-i18n="about.h3">Hanya mengurus Roblox Player. Roblox Studio dan data game tidak disentuh.</span>
+                  </li>
+                  <li>
+                    <svg class="ic"><use href="#i-heart" /></svg>
+                    <span data-i18n="about.h4">Gratis digunakan, tanpa akun, dan tanpa telemetri yang tidak kamu minta.</span>
+                  </li>
+                </ul>
+              </section>
+
+              <section class="about-section">
+                <h3 class="section-title" data-i18n="about.details">Detail</h3>
+                <dl class="details card">
+                  <div class="detail-row">
+                    <dt data-i18n="about.version">Versi</dt>
+                    <dd id="detailVersion">—</dd>
+                  </div>
+                  <div class="detail-row">
+                    <dt data-i18n="about.platform">Platform</dt>
+                    <dd id="detailPlatform">—</dd>
+                  </div>
+                  <div class="detail-row">
+                    <dt data-i18n="about.architecture">Arsitektur</dt>
+                    <dd id="detailArch">—</dd>
+                  </div>
+                  <div class="detail-row">
+                    <dt data-i18n="about.runtime">Runtime</dt>
+                    <dd id="detailRuntime">—</dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section class="about-section">
+                <h3 class="section-title" data-i18n="about.community">Komunitas</h3>
+                <ul class="links">
+                  <li>
+                    <button class="link-row" type="button" data-url="https://www.roblox.com/discover">
+                      <svg class="ic"><use href="#i-globe" /></svg>
+                      <span class="link-text">
+                        <span class="link-label" data-i18n="about.linkRoblox">Roblox</span>
+                        <span class="link-hint" data-i18n="about.linkRobloxHint">Buka halaman jelajah Roblox untuk mencari game.</span>
+                      </span>
+                      <svg class="ic arrow"><use href="#i-arrow" /></svg>
+                    </button>
+                  </li>
+                  <li>
+                    <button class="link-row" type="button" data-url="https://wearedevs.net">
+                      <svg class="ic"><use href="#i-heart" /></svg>
+                      <span class="link-text">
+                        <span class="link-label" data-i18n="about.linkWeb">Sumber ide awal</span>
+                        <span class="link-hint" data-i18n="about.linkWebHint">Situs wearedevs.net, tempat aplikasi Multiple ROBLOX berasal.</span>
+                      </span>
+                      <svg class="ic arrow"><use href="#i-arrow" /></svg>
+                    </button>
+                  </li>
+                </ul>
+              </section>
+
+              <p id="aboutMade" class="about-footer">Dibuat dengan hati oleh Valency Studio.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status">
+    <span class="toast-dot"></span>
+    <span id="toastText"></span>
+  </div>
+
+  <!-- Popover melayang (di luar kartu supaya tidak terpotong) -->
+  <div id="accentPopover" class="popover accent-pop" role="dialog" hidden>
+    <input id="accentPicker" class="color-big" type="color" value="#10b981" aria-label="Warna aksen" />
+    <div class="popover-row">
+      <span class="mono hex-mini" data-i18n="common.hex">HEX</span>
+      <input id="accentInput" class="hex-input mono" maxlength="7" spellcheck="false" />
+    </div>
+    <div id="accentPresets" class="presets"></div>
+  </div>
+
+  <div id="langMenu" class="popover menu" role="listbox" hidden>
+    <button type="button" data-lang="id">
+      <span>Bahasa Indonesia</span>
+      <svg class="ic check"><use href="#i-check" /></svg>
+    </button>
+    <button type="button" data-lang="en">
+      <span>English</span>
+      <svg class="ic check"><use href="#i-check" /></svg>
+    </button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,984 @@
+/* rOBLOX Multi Instance - frontend (tanpa bundler) */
+
+const { invoke } = window.__TAURI__.core;
+
+// ---------------------------------------------------------------------------
+// Terjemahan
+// ---------------------------------------------------------------------------
+
+const I18N = {
+  id: {
+    "nav.home": "Beranda",
+    "nav.settings": "Pengaturan",
+    "nav.about": "Tentang",
+    "nav.collapse": "Ciutkan bilah sisi",
+    "nav.expand": "Perluas bilah sisi",
+    "tb.minimize": "Perkecil",
+    "tb.pin": "Sematkan jendela",
+    "tb.unpin": "Lepas sematan jendela",
+    "tb.close": "Tutup",
+    "side.title": "Multi-Instance",
+    "side.instanceOne": "1 instance",
+    "side.instances": "{n} instance",
+    "common.hex": "HEX",
+    "status.on": "Aktif",
+    "status.off": "Nonaktif",
+    "home.title": "Beranda",
+    "home.subtitle": "Panel kontrol multi-instance Roblox.",
+    "home.powerTitle": "Multi-Instance",
+    "home.powerDesc": "Pegang penanda singleton Roblox atau tutup handle singleton tiap proses supaya kamu bisa membuka beberapa jendela game sekaligus.",
+    "hero.onTitle": "Multi-Instance Aktif",
+    "hero.offTitle": "Multi-Instance Nonaktif",
+    "hero.onDescDefault": "Dua penanda singleton sedang dipegang aplikasi ini. Buka Roblox lagi untuk jendela kedua.",
+    "hero.onDescH64": "Aplikasi sedang membersihkan handle singleton Roblox. Buka Roblox beberapa kali.",
+    "hero.offDesc": "Aktifkan dulu, lalu buka Roblox lebih dari sekali.",
+    "method.title": "Metode",
+    "method.defaultDesc": "Memakai mutex Windows (ROBLOX_singletonEvent). Tidak perlu izin Administrator.",
+    "method.handle64Desc": "Menutup handle singleton tiap proses Roblox lewat Handle64 dari Sysinternals. Perlu izin Administrator.",
+    "method.locked": "Nonaktifkan dulu untuk mengganti metode.",
+    "h64.found": "[handle64 ditemukan]",
+    "h64.missing": "[handle64 belum ada]",
+    "h64.untrusted": "[handle64 tidak tepercaya]",
+    "h64.download": "Unduh Handle64",
+    "h64.redownload": "Unduh ulang",
+    "h64.downloaded": "Sudah diunduh",
+    "h64.downloading": "Mengunduh…",
+    "h64.adminOk": "Izin Administrator aktif.",
+    "h64.adminNeeded": "Perlu izin Administrator. Jalankan ulang aplikasi sebagai Administrator.",
+    "h64.downloadOk": "Handle64 berhasil diunduh.",
+    "h64.downloadFail": "Gagal mengunduh Handle64: {e}",
+    "err.admin": "Handle64 perlu izin Administrator. Jalankan ulang aplikasi sebagai Administrator.",
+    "err.h64Missing": "handle64.exe belum ada. Unduh dulu lewat tombol Unduh Handle64.",
+    "err.h64Untrusted": "handle64.exe tidak bertanda tangan Microsoft. Unduh ulang.",
+    "btn.disable": "Nonaktifkan",
+    "btn.enable": "Aktifkan Multi-Instance",
+    "btn.open": "Buka Roblox",
+    "proc.title": "Proses Roblox",
+    "proc.refresh": "Segarkan",
+    "proc.empty": "Tidak ada proses Roblox berjalan",
+    "proc.emptyHint": "Buka Roblox Player untuk melihatnya di sini.",
+    "proc.more": "+ {n} proses lainnya",
+    "proc.kill": "Tutup Semua Proses",
+    "proc.confirm": "Klik lagi untuk konfirmasi",
+    "proc.pid": "PID",
+    "guide.title": "Cara Pakai",
+    "guide.s1t": "Aktifkan multi-instance",
+    "guide.s1d": "Klik Aktifkan Multi-Instance. Aplikasi memegang dua penanda singleton Roblox.",
+    "guide.s1dH64": "Klik Aktifkan Multi-Instance. Aplikasi menutup handle singleton tiap proses Roblox.",
+    "guide.s2t": "Buka Roblox",
+    "guide.s2d": "Jalankan Roblox seperti biasa, lalu buka lagi untuk jendela kedua.",
+    "guide.s3t": "Biarkan tetap terbuka",
+    "guide.s3d": "Jangan tutup aplikasi ini selama kamu bermain.",
+    "toast.enabledDefault": "Multi-instance (Default) aktif.",
+    "toast.enabledH64": "Multi-instance (Handle64) aktif.",
+    "toast.killedSome": "{n} proses Roblox ditutup.",
+    "toast.disabled": "Multi-instance nonaktif. Roblox kembali ke satu jendela.",
+    "toast.noProc": "Tidak ada proses Roblox yang berjalan.",
+    "toast.killed": "{n} proses Roblox ditutup.",
+    "toast.killFail": "{k} ditutup, {f} gagal ditutup.",
+    "toast.enableFail": "Gagal mengaktifkan: {e}",
+    "toast.saveFail": "Gagal menyimpan pengaturan.",
+    "settings.title": "Pengaturan",
+    "settings.subtitle": "Sesuaikan tampilan dan perilaku aplikasi.",
+    "settings.appearance": "Tampilan",
+    "settings.appearanceDesc": "Sesuaikan tema warna, warna aksen, dan bahasa tampilan.",
+    "settings.theme": "Tema",
+    "settings.themeDesc": "Pilih tampilan terang atau gelap.",
+    "settings.themeLight": "Terang",
+    "settings.themeDark": "Gelap",
+    "settings.accent": "Warna Aksen",
+    "settings.accentDesc": "Warna utama untuk tombol, ikon, dan sorotan.",
+    "settings.language": "Bahasa",
+    "settings.languageDesc": "Bahasa yang dipakai di seluruh aplikasi.",
+    "settings.behavior": "Perilaku",
+    "settings.behaviorDesc": "Atur cara aplikasi bekerja dengan Roblox.",
+    "opt.auto": "Aktifkan otomatis saat aplikasi dibuka",
+    "opt.autoDesc": "Aplikasi langsung memegang penanda singleton saat mulai.",
+    "opt.kill": "Tutup proses Roblox saat mengaktifkan",
+    "opt.killDesc": "Mulai bersih dulu, sama seperti aplikasi aslinya.",
+    "opt.confirm": "Minta konfirmasi sebelum menutup proses",
+    "opt.confirmDesc": "Tombol tutup butuh klik kedua untuk konfirmasi.",
+    "opt.top": "Selalu di atas jendela lain",
+    "opt.topDesc": "Jaga jendela ini tetap terlihat di atas jendela lain.",
+    "about.title": "Tentang",
+    "about.subtitle": "Apa aplikasi ini, dan bagaimana cara kerjanya.",
+    "about.blurb": "Alat desktop kecil untuk membuka beberapa jendela Roblox di satu komputer. Ada dua metode: Default memegang penanda singleton Roblox, dan Handle64 menutup handle singleton tiap proses. Tidak ada file game yang diubah.",
+    "about.licenseChip": "Gratis",
+    "about.highlights": "Sorotan",
+    "about.h1": "Dua metode multi-instance: Default (mutex) dan Handle64 (Sysinternals), jadi beberapa jendela game bisa terbuka bersamaan.",
+    "about.h2": "Satu klik untuk mengaktifkan, menutup proses Roblox dengan rapi, dan membuka Roblox.",
+    "about.h3": "Hanya mengurus Roblox Player. Roblox Studio dan data game tidak disentuh.",
+    "about.h4": "Gratis digunakan, tanpa akun, dan tanpa telemetri yang tidak kamu minta.",
+    "about.details": "Detail",
+    "about.version": "Versi",
+    "about.platform": "Platform",
+    "about.architecture": "Arsitektur",
+    "about.runtime": "Runtime",
+    "about.community": "Komunitas",
+    "about.linkRoblox": "Roblox",
+    "about.linkRobloxHint": "Buka halaman jelajah Roblox untuk mencari game.",
+    "about.linkWeb": "Sumber ide awal",
+    "about.linkWebHint": "Situs wearedevs.net, tempat aplikasi Multiple ROBLOX berasal.",
+    "about.madeWith": "Dibuat dengan hati oleh {team}."
+  },
+  en: {
+    "nav.home": "Home",
+    "nav.settings": "Settings",
+    "nav.about": "About",
+    "nav.collapse": "Collapse sidebar",
+    "nav.expand": "Expand sidebar",
+    "tb.minimize": "Minimize",
+    "tb.pin": "Pin window",
+    "tb.unpin": "Unpin window",
+    "tb.close": "Close",
+    "side.title": "Multi-Instance",
+    "side.instanceOne": "1 instance",
+    "side.instances": "{n} instances",
+    "common.hex": "HEX",
+    "status.on": "Active",
+    "status.off": "Inactive",
+    "home.title": "Home",
+    "home.subtitle": "Roblox multi-instance control panel.",
+    "home.powerTitle": "Multi-Instance",
+    "home.powerDesc": "Hold the Roblox singleton markers or close the singleton handle in each process so you can open several game windows at once.",
+    "hero.onTitle": "Multi-Instance Active",
+    "hero.offTitle": "Multi-Instance Inactive",
+    "hero.onDescDefault": "This app holds both singleton markers. Open Roblox again for a second window.",
+    "hero.onDescH64": "The app is clearing the Roblox singleton handles. Open Roblox several times.",
+    "hero.offDesc": "Turn it on first, then open Roblox more than once.",
+    "method.title": "Method",
+    "method.defaultDesc": "Uses a Windows mutex (ROBLOX_singletonEvent). No Administrator rights needed.",
+    "method.handle64Desc": "Closes the singleton handle in each Roblox process with Handle64 from Sysinternals. Needs Administrator rights.",
+    "method.locked": "Turn it off first to change the method.",
+    "h64.found": "[handle64 found]",
+    "h64.missing": "[handle64 missing]",
+    "h64.untrusted": "[handle64 not trusted]",
+    "h64.download": "Download Handle64",
+    "h64.redownload": "Download again",
+    "h64.downloaded": "Downloaded",
+    "h64.downloading": "Downloading…",
+    "h64.adminOk": "Administrator rights active.",
+    "h64.adminNeeded": "Needs Administrator rights. Run the app again as Administrator.",
+    "h64.downloadOk": "Handle64 downloaded.",
+    "h64.downloadFail": "Could not download Handle64: {e}",
+    "err.admin": "Handle64 needs Administrator rights. Run the app again as Administrator.",
+    "err.h64Missing": "handle64.exe is missing. Download it first with the Download Handle64 button.",
+    "err.h64Untrusted": "handle64.exe is not signed by Microsoft. Download it again.",
+    "btn.disable": "Turn Off",
+    "btn.enable": "Turn On Multi-Instance",
+    "btn.open": "Open Roblox",
+    "proc.title": "Roblox Processes",
+    "proc.refresh": "Refresh",
+    "proc.empty": "No Roblox processes running",
+    "proc.emptyHint": "Open Roblox Player to see them here.",
+    "proc.more": "+ {n} more processes",
+    "proc.kill": "Close All Processes",
+    "proc.confirm": "Click again to confirm",
+    "proc.pid": "PID",
+    "guide.title": "How to Use",
+    "guide.s1t": "Turn on multi-instance",
+    "guide.s1d": "Click Turn On Multi-Instance. The app holds both Roblox singleton markers.",
+    "guide.s1dH64": "Click Turn On Multi-Instance. The app closes the singleton handle in each Roblox process.",
+    "guide.s2t": "Open Roblox",
+    "guide.s2d": "Start Roblox as usual, then open it again for a second window.",
+    "guide.s3t": "Keep it open",
+    "guide.s3d": "Do not close this app while you play.",
+    "toast.enabledDefault": "Multi-instance (Default) is on.",
+    "toast.enabledH64": "Multi-instance (Handle64) is on.",
+    "toast.killedSome": "{n} Roblox processes closed.",
+    "toast.disabled": "Multi-instance is off. Roblox is back to one window.",
+    "toast.noProc": "No Roblox processes are running.",
+    "toast.killed": "{n} Roblox processes closed.",
+    "toast.killFail": "{k} closed, {f} failed to close.",
+    "toast.enableFail": "Could not turn on: {e}",
+    "toast.saveFail": "Could not save settings.",
+    "settings.title": "Settings",
+    "settings.subtitle": "Adjust the look and behavior of the app.",
+    "settings.appearance": "Appearance",
+    "settings.appearanceDesc": "Adjust the theme, accent color, and display language.",
+    "settings.theme": "Theme",
+    "settings.themeDesc": "Pick a light or dark look.",
+    "settings.themeLight": "Light",
+    "settings.themeDark": "Dark",
+    "settings.accent": "Accent Color",
+    "settings.accentDesc": "Main color for buttons, icons, and highlights.",
+    "settings.language": "Language",
+    "settings.languageDesc": "Language used across the whole app.",
+    "settings.behavior": "Behavior",
+    "settings.behaviorDesc": "Set how the app works with Roblox.",
+    "opt.auto": "Turn on automatically at launch",
+    "opt.autoDesc": "The app holds the singleton markers as soon as it starts.",
+    "opt.kill": "Close Roblox processes when turning on",
+    "opt.killDesc": "Start clean first, like the original app.",
+    "opt.confirm": "Ask before closing processes",
+    "opt.confirmDesc": "The close button needs a second click to confirm.",
+    "opt.top": "Always on top of other windows",
+    "opt.topDesc": "Keep this window visible above other windows.",
+    "about.title": "About",
+    "about.subtitle": "What this app is, and how it works.",
+    "about.blurb": "A small desktop tool to open several Roblox windows on one computer. There are two methods: Default holds the Roblox singleton markers, and Handle64 closes the singleton handle in each process. No game files are changed.",
+    "about.licenseChip": "Free",
+    "about.highlights": "Highlights",
+    "about.h1": "Two multi-instance methods: Default (mutex) and Handle64 (Sysinternals), so several game windows can stay open together.",
+    "about.h2": "One click to turn on, close Roblox processes cleanly, and open Roblox.",
+    "about.h3": "Only handles Roblox Player. Roblox Studio and game data are not touched.",
+    "about.h4": "Free to use, with no accounts and no telemetry you did not ask for.",
+    "about.details": "Details",
+    "about.version": "Version",
+    "about.platform": "Platform",
+    "about.architecture": "Architecture",
+    "about.runtime": "Runtime",
+    "about.community": "Community",
+    "about.linkRoblox": "Roblox",
+    "about.linkRobloxHint": "Open the Roblox discover page to find games.",
+    "about.linkWeb": "Original idea source",
+    "about.linkWebHint": "wearedevs.net, where the Multiple ROBLOX app comes from.",
+    "about.madeWith": "Made with care by {team}."
+  }
+};
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+
+const PRESETS = ["#10b981", "#3b82f6", "#8b5cf6", "#f43f5e", "#f59e0b", "#06b6d4"];
+const TEAM = "Valency Studio";
+
+const PAGE_META = {
+  home: { icon: "#i-power", key: "nav.home" },
+  settings: { icon: "#i-settings", key: "nav.settings" },
+  about: { icon: "#i-info", key: "nav.about" }
+};
+
+const state = {
+  page: "home",
+  settings: {
+    mode: "dark",
+    accent: "#10b981",
+    lang: "id",
+    method: "default",
+    autoEnable: false,
+    killOnEnable: true,
+    confirmKill: true,
+    alwaysOnTop: false
+  },
+  enabled: false,
+  activeMethod: "",
+  instances: 0,
+  startupPopover: "",
+  openPopover: null,
+  h64: { found: false, trusted: false, admin: false },
+  h64Busy: false,
+  processes: [],
+  confirmArmed: false,
+  confirmTimer: null,
+  saveTimer: null,
+  toastTimer: null,
+  about: { version: "", platform: "", arch: "", runtime: "" }
+};
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+function t(key, vars) {
+  const lang = state.settings.lang === "en" ? "en" : "id";
+  let text = (I18N[lang] && I18N[lang][key]) || key;
+  if (vars) {
+    for (const k of Object.keys(vars)) {
+      text = text.replace("{" + k + "}", String(vars[k]));
+    }
+  }
+  return text;
+}
+
+// ---------------------------------------------------------------------------
+// Tema & aksen (logika sama dengan ThemeContext ValencyStudio)
+// ---------------------------------------------------------------------------
+
+const channelLuminance = (value) => {
+  const srgb = value / 255;
+  return srgb <= 0.04045 ? srgb / 12.92 : Math.pow((srgb + 0.055) / 1.055, 2.4);
+};
+
+function luminance(hex) {
+  const match = /^#?([\da-f]{6})$/i.exec(String(hex).trim());
+  if (!match) return 0;
+  const body = match[1];
+  const [r, g, b] = [0, 2, 4].map((offset) => parseInt(body.slice(offset, offset + 2), 16));
+  return 0.2126 * channelLuminance(r) + 0.7152 * channelLuminance(g) + 0.0722 * channelLuminance(b);
+}
+
+function readableForegroundFor(accent) {
+  return luminance(accent) > 0.45 ? "#0b0b0c" : "#ffffff";
+}
+
+function applyMode() {
+  const dark = state.settings.mode !== "light";
+  document.documentElement.classList.toggle("dark", dark);
+  document.documentElement.classList.toggle("light", !dark);
+  $$("#modeSeg button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mode === (dark ? "dark" : "light"));
+  });
+}
+
+function applyAccent() {
+  const accent = state.settings.accent;
+  const root = document.documentElement;
+  root.style.setProperty("--primary", accent);
+  root.style.setProperty("--primary-foreground", readableForegroundFor(accent));
+  const hexUpper = accent.toUpperCase();
+  $("#accentHex").textContent = hexUpper;
+  $("#accentBtn").style.background = accent;
+  $("#accentPicker").value = accent;
+  $("#accentInput").value = hexUpper;
+}
+
+function applyLanguage() {
+  const lang = state.settings.lang === "en" ? "en" : "id";
+  document.documentElement.lang = lang;
+  $$("[data-i18n]").forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  $$("[data-i18n-title]").forEach((el) => {
+    el.title = t(el.dataset.i18nTitle);
+  });
+  $("#langValue").textContent = lang === "en" ? "English" : "Bahasa Indonesia";
+  $$("#langMenu button").forEach((b) => {
+    b.classList.toggle("selected", b.dataset.lang === lang);
+  });
+  $("#aboutMade").textContent = t("about.madeWith", { team: TEAM });
+  renderCollapseTitle();
+  renderPageMeta();
+  renderStatus();
+  renderProcesses();
+  renderSwitches();
+  renderMethod();
+}
+
+function renderCollapseTitle() {
+  const collapsed = $("#app").classList.contains("collapsed");
+  $("#collapseBtn").title = t(collapsed ? "nav.expand" : "nav.collapse");
+}
+
+function showPage(page) {
+  if (!PAGE_META[page]) page = "home";
+  state.page = page;
+  $$(".view").forEach((v) => v.classList.toggle("active", v.id === "page-" + page));
+  $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
+  renderPageMeta();
+}
+
+function renderPageMeta() {
+  const meta = PAGE_META[state.page] || PAGE_META.home;
+  $("#tbIcon").setAttribute("href", meta.icon);
+  $("#tbLabel").textContent = t(meta.key);
+}
+
+// ---------------------------------------------------------------------------
+// Render
+// ---------------------------------------------------------------------------
+
+function renderStatus() {
+  const on = state.enabled;
+  const method = (on && state.activeMethod) || state.settings.method;
+  $("#sideDot").classList.toggle("off", !on);
+  const n = state.instances;
+  $("#sideHeld").textContent = n === 1 ? t("side.instanceOne") : t("side.instances", { n });
+  const pill = $("#statusPill");
+  pill.classList.toggle("on", on);
+  pill.classList.toggle("off", !on);
+  $("#statusText").textContent = on ? t("status.on") : t("status.off");
+  $("#heroTitle").textContent = on ? t("hero.onTitle") : t("hero.offTitle");
+  $("#heroDesc").textContent = on
+    ? t(method === "handle64" ? "hero.onDescH64" : "hero.onDescDefault")
+    : t("hero.offDesc");
+  const btn = $("#toggleBtn");
+  btn.classList.toggle("primary", !on);
+  btn.classList.toggle("danger", on);
+  $("#toggleLabel").textContent = on ? t("btn.disable") : t("btn.enable");
+  renderMethod();
+  renderPinButton();
+}
+
+function renderMethod() {
+  const selected = state.settings.method === "handle64" ? "handle64" : "default";
+  $$("#methodSeg button").forEach((b) => {
+    const on = b.dataset.method === selected;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-checked", on ? "true" : "false");
+  });
+  const isH64 = selected === "handle64";
+  $("#methodDesc").textContent = t(isH64 ? "method.handle64Desc" : "method.defaultDesc");
+  $("#guideS1d").textContent = t(isH64 ? "guide.s1dH64" : "guide.s1d");
+  $("#h64Box").hidden = !isH64;
+
+  const info = state.h64;
+  let stateText = t("h64.missing");
+  let cls = "warn";
+  if (info.found && info.trusted) {
+    stateText = t("h64.found");
+    cls = "ok";
+  } else if (info.found) {
+    stateText = t("h64.untrusted");
+  }
+  const stateEl = $("#h64State");
+  stateEl.textContent = stateText;
+  stateEl.className = "mono h64-state " + cls;
+
+  const btn = $("#h64Download");
+  const label = $("#h64BtnLabel");
+  const icon = $("#h64Icon");
+  const done = info.found && info.trusted && !state.h64Busy;
+  btn.disabled = state.h64Busy || done;
+  if (state.h64Busy) {
+    label.textContent = t("h64.downloading");
+    icon.setAttribute("href", "#i-download");
+  } else if (done) {
+    label.textContent = t("h64.downloaded");
+    icon.setAttribute("href", "#i-check");
+  } else {
+    label.textContent = t(info.found ? "h64.redownload" : "h64.download");
+    icon.setAttribute("href", "#i-download");
+  }
+
+  const adminEl = $("#h64Admin");
+  adminEl.textContent = info.admin ? t("h64.adminOk") : t("h64.adminNeeded");
+  adminEl.className = "h64-admin" + (info.admin ? "" : " warn");
+}
+
+function renderPinButton() {
+  const pin = $("#pinBtn");
+  pin.classList.toggle("active", Boolean(state.settings.alwaysOnTop));
+  pin.title = state.settings.alwaysOnTop ? t("tb.unpin") : t("tb.pin");
+}
+
+function renderProcesses() {
+  const list = $("#procList");
+  const procs = state.processes;
+  $("#procCount").textContent = String(procs.length);
+  list.innerHTML = "";
+  if (procs.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "proc-empty";
+    empty.textContent = t("proc.empty");
+    const small = document.createElement("small");
+    small.textContent = t("proc.emptyHint");
+    empty.appendChild(small);
+    list.appendChild(empty);
+    return;
+  }
+  procs.slice(0, 5).forEach((p) => {
+    const row = document.createElement("div");
+    row.className = "proc-item";
+    const dot = document.createElement("span");
+    dot.className = "pdot";
+    const name = document.createElement("span");
+    name.className = "proc-name";
+    name.textContent = p.name;
+    const pid = document.createElement("span");
+    pid.className = "proc-pid";
+    pid.textContent = "PID " + p.pid;
+    row.append(dot, name, pid);
+    list.appendChild(row);
+  });
+  if (procs.length > 5) {
+    const more = document.createElement("div");
+    more.className = "proc-more";
+    more.textContent = t("proc.more", { n: procs.length - 5 });
+    list.appendChild(more);
+  }
+}
+
+function renderSwitches() {
+  $$(".switch").forEach((sw) => {
+    const key = sw.dataset.setting;
+    const on = Boolean(state.settings[key]);
+    sw.classList.toggle("on", on);
+    sw.setAttribute("aria-checked", on ? "true" : "false");
+  });
+  renderPinButton();
+}
+
+function renderAbout() {
+  const a = state.about;
+  const version = a.version || "";
+  $("#aboutVersionChip").textContent = version ? "v" + version : "—";
+  $("#detailVersion").textContent = version || "—";
+  $("#detailPlatform").textContent = a.platform || "—";
+  $("#detailArch").textContent = a.arch || "—";
+  $("#detailRuntime").textContent = a.runtime || "—";
+  const sideVersion = $("#sideVersion");
+  if (version) sideVersion.textContent = "v" + version;
+}
+
+function resetConfirmKill() {
+  state.confirmArmed = false;
+  if (state.confirmTimer) {
+    clearTimeout(state.confirmTimer);
+    state.confirmTimer = null;
+  }
+  const btn = $("#killBtn");
+  btn.classList.remove("armed");
+  $("#killLabel").textContent = t("proc.kill");
+  $("#killHint").hidden = true;
+}
+
+function toast(text, kind) {
+  const el = $("#toast");
+  $("#toastText").textContent = text;
+  el.className = "toast show" + (kind ? " " + kind : "");
+  if (state.toastTimer) clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => {
+    el.classList.remove("show");
+  }, 4000);
+}
+
+// ---------------------------------------------------------------------------
+// Aksi backend
+// ---------------------------------------------------------------------------
+
+function saveSettings() {
+  if (state.saveTimer) clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(async () => {
+    try {
+      await invoke("save_settings", { settings: state.settings });
+    } catch (e) {
+      toast(t("toast.saveFail"), "error");
+    }
+  }, 200);
+}
+
+async function refresh() {
+  try {
+    const [procs, status] = await Promise.all([invoke("list_processes"), invoke("get_status")]);
+    state.processes = procs || [];
+    const on = Boolean(status && (status.active || status.held === 2));
+    const method = (status && status.method) || "";
+    const count = status && Number.isFinite(Number(status.instances))
+      ? Number(status.instances)
+      : state.processes.filter((p) => String(p.name).toLowerCase() === "robloxplayerbeta.exe").length;
+    if (on !== state.enabled || method !== state.activeMethod || count !== state.instances) {
+      state.enabled = on;
+      state.activeMethod = method;
+      state.instances = count;
+      renderStatus();
+    }
+    renderProcesses();
+  } catch (e) {
+    /* biarkan data terakhir */
+  }
+}
+
+async function refreshHandle64() {
+  try {
+    const info = await invoke("get_handle64_info");
+    if (info) state.h64 = info;
+  } catch (e) {
+    /* abaikan */
+  }
+  renderMethod();
+}
+
+async function downloadHandle64() {
+  if (state.h64Busy) return;
+  state.h64Busy = true;
+  renderMethod();
+  try {
+    const info = await invoke("download_handle64");
+    if (info) state.h64 = info;
+    state.h64Busy = false;
+    toast(t("h64.downloadOk"), "success");
+  } catch (e) {
+    state.h64Busy = false;
+    toast(t("h64.downloadFail", { e: String(e) }), "error");
+  }
+  renderMethod();
+}
+
+async function enableMulti() {
+  const method = state.settings.method === "handle64" ? "handle64" : "default";
+  try {
+    const r = await invoke("enable_multi", {
+      method,
+      kill: Boolean(state.settings.killOnEnable)
+    });
+    state.enabled = Boolean(r.active);
+    state.activeMethod = r.method || "";
+    if (Number.isFinite(Number(r.instances))) state.instances = Number(r.instances);
+    renderStatus();
+    let msg = t(r.method === "handle64" ? "toast.enabledH64" : "toast.enabledDefault");
+    if (r.killed > 0) msg += " " + t("toast.killedSome", { n: r.killed });
+    toast(msg, "success");
+    refresh();
+  } catch (e) {
+    const raw = String(e);
+    let msg;
+    if (raw.includes("admin_required")) msg = t("err.admin");
+    else if (raw.includes("handle64_missing")) msg = t("err.h64Missing");
+    else if (raw.includes("handle64_untrusted")) msg = t("err.h64Untrusted");
+    else msg = t("toast.enableFail", { e: raw });
+    toast(msg, "error");
+  }
+}
+
+async function disableMulti() {
+  try {
+    await invoke("disable_multi");
+    state.enabled = false;
+    state.activeMethod = "";
+    renderStatus();
+    toast(t("toast.disabled"), "warn");
+    refresh();
+  } catch (e) {
+    toast(t("toast.enableFail", { e: String(e) }), "error");
+  }
+}
+
+function toggleMulti() {
+  if (state.enabled) disableMulti();
+  else enableMulti();
+}
+
+async function killAllProcesses() {
+  const btn = $("#killBtn");
+  if (state.settings.confirmKill && !state.confirmArmed) {
+    state.confirmArmed = true;
+    btn.classList.add("armed");
+    $("#killLabel").textContent = t("proc.confirm");
+    $("#killHint").hidden = false;
+    state.confirmTimer = setTimeout(resetConfirmKill, 4000);
+    return;
+  }
+  resetConfirmKill();
+  try {
+    const r = await invoke("kill_all");
+    state.processes = [];
+    renderProcesses();
+    if (r.killed === 0 && r.failed === 0) {
+      toast(t("toast.noProc"), "info");
+    } else if (r.failed > 0) {
+      toast(t("toast.killFail", { k: r.killed, f: r.failed }), "warn");
+    } else {
+      toast(t("toast.killed", { n: r.killed }), "success");
+    }
+    refresh();
+  } catch (e) {
+    toast(String(e), "error");
+  }
+}
+
+async function openUrl(url) {
+  try {
+    await invoke("open_url", { url });
+  } catch (e) {
+    /* abaikan */
+  }
+}
+
+async function windowAction(action) {
+  try {
+    await invoke("window_action", { action });
+  } catch (e) {
+    /* abaikan */
+  }
+}
+
+async function setAlwaysOnTop(on) {
+  try {
+    await invoke("set_always_on_top", { on });
+  } catch (e) {
+    /* abaikan */
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Pengaturan: aksen, tema, bahasa, popover
+// ---------------------------------------------------------------------------
+
+function setMode(mode) {
+  state.settings.mode = mode === "light" ? "light" : "dark";
+  applyMode();
+  saveSettings();
+}
+
+function setAccent(hex) {
+  const clean = String(hex).trim().toLowerCase();
+  if (!/^#[0-9a-f]{6}$/.test(clean)) return;
+  state.settings.accent = clean;
+  applyAccent();
+  saveSettings();
+}
+
+function setLanguage(lang) {
+  state.settings.lang = lang === "en" ? "en" : "id";
+  applyLanguage();
+  saveSettings();
+}
+
+function closePopovers() {
+  $("#accentPopover").hidden = true;
+  $("#langMenu").hidden = true;
+  state.openPopover = null;
+}
+
+function placePopover(pop, anchor) {
+  state.openPopover = { pop, anchor };
+  pop.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const pw = pop.offsetWidth;
+  const ph = pop.offsetHeight;
+  let left = r.right - pw;
+  left = Math.max(8, Math.min(left, window.innerWidth - pw - 8));
+  let top = r.bottom + 8;
+  if (top + ph > window.innerHeight - 8) {
+    top = Math.max(8, r.top - ph - 8);
+  }
+  pop.style.left = Math.round(left) + "px";
+  pop.style.top = Math.round(top) + "px";
+}
+
+function buildPresets() {
+  const wrap = $("#accentPresets");
+  wrap.innerHTML = "";
+  PRESETS.forEach((hex) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.style.background = hex;
+    b.title = hex.toUpperCase();
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setAccent(hex);
+    });
+    wrap.appendChild(b);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Event
+// ---------------------------------------------------------------------------
+
+function bindEvents() {
+  // Navigasi
+  $$(".nav-item").forEach((b) => {
+    b.addEventListener("click", () => showPage(b.dataset.page));
+  });
+
+  // Sidebar ciut / luas
+  const app = $("#app");
+  $("#collapseBtn").addEventListener("click", () => {
+    app.classList.add("collapsed");
+    renderCollapseTitle();
+  });
+  $("#sideBrand").addEventListener("click", () => {
+    if (app.classList.contains("collapsed")) {
+      app.classList.remove("collapsed");
+      renderCollapseTitle();
+    }
+  });
+
+  // Titlebar: geser, kecilkan, sematkan, tutup
+  $("#titlebar").addEventListener("mousedown", (e) => {
+    if (e.button === 0 && !e.target.closest("button")) {
+      windowAction("drag");
+    }
+  });
+  $("#minBtn").addEventListener("click", () => windowAction("minimize"));
+  $("#closeBtn").addEventListener("click", () => windowAction("close"));
+  $("#pinBtn").addEventListener("click", async () => {
+    state.settings.alwaysOnTop = !state.settings.alwaysOnTop;
+    renderSwitches();
+    saveSettings();
+    await setAlwaysOnTop(state.settings.alwaysOnTop);
+  });
+
+  // Beranda
+  $("#toggleBtn").addEventListener("click", toggleMulti);
+  $("#openBtn").addEventListener("click", () => openUrl("https://www.roblox.com/discover"));
+  $("#refreshBtn").addEventListener("click", refresh);
+  $("#killBtn").addEventListener("click", killAllProcesses);
+
+  // Pengaturan
+  $$("#modeSeg button").forEach((b) => {
+    b.addEventListener("click", () => setMode(b.dataset.mode));
+  });
+
+  const accentBtn = $("#accentBtn");
+  const accentPop = $("#accentPopover");
+  accentBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = accentPop.hidden;
+    closePopovers();
+    if (open) placePopover(accentPop, accentBtn);
+  });
+  accentPop.addEventListener("click", (e) => e.stopPropagation());
+
+  $("#accentPicker").addEventListener("input", (e) => setAccent(e.target.value));
+  $("#accentInput").addEventListener("input", (e) => {
+    const v = e.target.value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) setAccent(v);
+  });
+
+  const langBtn = $("#langBtn");
+  const langMenu = $("#langMenu");
+  langBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = langMenu.hidden;
+    closePopovers();
+    if (open) placePopover(langMenu, langBtn);
+  });
+  langMenu.addEventListener("click", (e) => e.stopPropagation());
+  $$("#langMenu button").forEach((b) => {
+    b.addEventListener("click", () => {
+      setLanguage(b.dataset.lang);
+      langMenu.hidden = true;
+    });
+  });
+
+  document.addEventListener("click", closePopovers);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closePopovers();
+      resetConfirmKill();
+    }
+  });
+  $$(".view-body").forEach((el) =>
+    el.addEventListener("scroll", closePopovers, { passive: true })
+  );
+  window.addEventListener("resize", () => {
+    if (state.openPopover) {
+      placePopover(state.openPopover.pop, state.openPopover.anchor);
+    }
+  });
+
+  // Metode multi-instance
+  $$("#methodSeg button").forEach((b) => {
+    b.addEventListener("click", () => {
+      if (state.enabled) {
+        toast(t("method.locked"), "warn");
+        return;
+      }
+      const next = b.dataset.method === "handle64" ? "handle64" : "default";
+      if (next === state.settings.method) return;
+      state.settings.method = next;
+      saveSettings();
+      renderMethod();
+      if (next === "handle64") refreshHandle64();
+    });
+  });
+  $("#h64Download").addEventListener("click", downloadHandle64);
+
+  // Switch perilaku
+  $$(".switch").forEach((sw) => {
+    sw.addEventListener("click", async () => {
+      const key = sw.dataset.setting;
+      state.settings[key] = !state.settings[key];
+      renderSwitches();
+      saveSettings();
+      if (key === "alwaysOnTop") {
+        await setAlwaysOnTop(state.settings.alwaysOnTop);
+      }
+    });
+  });
+
+  // Tautan di halaman Tentang
+  $$("[data-url]").forEach((b) => {
+    b.addEventListener("click", () => openUrl(b.dataset.url));
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Mulai
+// ---------------------------------------------------------------------------
+
+async function init() {
+  try {
+    const loaded = await invoke("get_settings");
+    if (loaded) Object.assign(state.settings, loaded);
+  } catch (e) {
+    /* pakai bawaan */
+  }
+  try {
+    const startup = await invoke("get_startup");
+    if (startup) {
+      if (startup.lang && (startup.lang === "id" || startup.lang === "en")) {
+        state.settings.lang = startup.lang;
+      }
+      if (startup.mode && (startup.mode === "dark" || startup.mode === "light")) {
+        state.settings.mode = startup.mode;
+      }
+      if (startup.accent && /^#[0-9a-f]{6}$/i.test(startup.accent)) {
+        state.settings.accent = startup.accent.toLowerCase();
+      }
+      if (startup.page && PAGE_META[startup.page]) {
+        state.page = startup.page;
+      }
+      if (startup.popover === "accent" || startup.popover === "lang") {
+        state.startupPopover = startup.popover;
+      }
+    }
+  } catch (e) {
+    /* abaikan */
+  }
+
+  buildPresets();
+  bindEvents();
+  applyMode();
+  applyAccent();
+  applyLanguage();
+  renderSwitches();
+  renderAbout();
+  resetConfirmKill();
+  showPage(state.page);
+  if (state.startupPopover === "accent") {
+    showPage("settings");
+    placePopover($("#accentPopover"), $("#accentBtn"));
+  } else if (state.startupPopover === "lang") {
+    showPage("settings");
+    placePopover($("#langMenu"), $("#langBtn"));
+  }
+
+  // Info aplikasi untuk halaman Tentang
+  (async () => {
+    try {
+      const version = await invoke("get_app_version");
+      if (version) state.about.version = String(version);
+    } catch (e) {
+      /* tetap tampil sebagai tanda hubung */
+    }
+    try {
+      const info = await invoke("get_runtime_info");
+      if (info) {
+        state.about.platform = info.platform || "";
+        state.about.arch = info.arch || "";
+        state.about.runtime = info.runtime || "";
+      }
+    } catch (e) {
+      /* sebagian info tetap tampil */
+    }
+    renderAbout();
+  })();
+
+  try {
+    const status = await invoke("get_status");
+    state.enabled = Boolean(status && (status.active || status.held === 2));
+    state.activeMethod = (status && status.method) || "";
+    if (status && Number.isFinite(Number(status.instances))) state.instances = Number(status.instances);
+  } catch (e) {
+    /* abaikan */
+  }
+  renderStatus();
+  refreshHandle64();
+
+  if (state.settings.alwaysOnTop) {
+    setAlwaysOnTop(true);
+  }
+
+  await refresh();
+  setInterval(refresh, 2000);
+
+  if (state.settings.autoEnable && !state.enabled) {
+    enableMulti();
+  }
+}
+
+window.addEventListener("DOMContentLoaded", init);

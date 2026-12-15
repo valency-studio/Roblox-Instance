@@ -1,0 +1,31 @@
+[package]
+name = "robolox-tauri"
+version = "2.2.1"
+edition = "2021"
+description = "rOBLOX Multi Instance - Tauri edition"
+publish = false
+
+[lib]
+name = "robolox_tauri_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59.0", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Threading",
+    "Win32_System_Diagnostics_ToolHelp",
+] }
+
+[profile.release]
+opt-level = 2
+strip = true
+lto = true
