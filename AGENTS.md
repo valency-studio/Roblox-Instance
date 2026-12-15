@@ -1,0 +1,56 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repository.
+
+## Project overview
+
+**rOBLOX Multi Instance** — a Windows desktop app (Tauri 2) that lets the user run multiple Roblox Player instances simultaneously. Version 2.2.1.
+
+Related docs: `README.md` (user-facing overview, Indonesian) and `ARCHITECTURE.md` (detailed backend/frontend architecture, Indonesian). This file is the agent-oriented quick reference.
+
+Two multi-instance methods:
+
+- **`default`** — the app holds named Windows mutexes (`ROBLOX_singletonMutex`, `ROBLOX_singletonEvent`) so Roblox's singleton check fails and new launches open additional windows. No admin rights needed.
+- **`handle64`** — a background monitor thread runs Sysinternals `handle64.exe -p <pid> -a` against each `RobloxPlayerBeta.exe` process and force-closes (`-c <handle> -y`) any singleton handle it finds. Requires admin privileges and a Microsoft-signed `handle64.exe` (downloaded on demand from Sysinternals into `%APPDATA%\rOBLOX-Multi\`).
+
+## Repository layout
+
+```
+package.json          npm wrapper only; scripts: `npm run dev` (tauri dev), `npm run build` (tauri build)
+src-tauri/            Rust backend (crate `robolox-tauri`)
+  src/lib.rs          ~entire backend: Win32 modules, settings, all Tauri commands
+  src/main.rs         thin entry point calling robolox_tauri_lib::run()
+  tauri.conf.json     window (frameless, 1060x720), frontendDist = ../ui, bundling disabled
+ui/                   Frontend — plain static files, NO bundler/framework
+  index.html          single page; SVG sprite of icons + all views
+  app.js              ~1000 lines vanilla JS: i18n, settings state, all invoke() calls
+  style.css           ~1600 lines, theme via CSS variables
+```
+
+There are no tests, no linters, and no CI configured.
+
+## Backend (src-tauri/src/lib.rs)
+
+- `mod win` — Windows-only Win32 helpers via `windows-sys 0.59`: process listing/killing (`CreateToolhelp32Snapshot`, `TerminateProcess`), named mutex creation, admin check. Tracked targets: `RobloxPlayerBeta.exe`, `RobloxCrashHandler.exe`, `RobloxPlayerLauncher.exe`. A `#[cfg(not(windows))]` stub keeps it compiling elsewhere.
+- `mod h64` — handle64 discovery, Authenticode verification (via PowerShell `Get-AuthenticodeSignature`, checks signer is Microsoft), download, and the `Monitor` type with stop-flag + current-PID tracking so child processes are killed on shutdown. Also has a non-Windows stub.
+- `Settings` — serde struct with camelCase JSON, persisted to `%APPDATA%\rOBLOX-Multi\tauri-settings.json`; `sanitize()` clamps all values (`mode` dark/light, `lang` id/en, `method` default/handle64, accent must be `#rrggbb`).
+- `AppState` — owns held mutex handles, the h64 monitor, and a cached signature-verification keyed by file path+size+mtime. Cleaned up on app exit (`RunEvent::ExitRequested`/`Exit`).
+- Startup CLI args parsed once: `--page=`, `--lang=`, `--mode=`, `--accent=`, `--popover=`.
+- All commands registered in `generate_handler!`: `get_startup`, `get_app_version`, `get_runtime_info`, `window_action`, `get_settings`, `save_settings`, `get_status`, `get_handle64_info`, `download_handle64`, `enable_multi`, `disable_multi`, `list_processes`, `kill_all`, `set_always_on_top`, `open_url`.
+- `open_url` intentionally allowlists only `https://www.roblox.com` and `https://wearedevs.net` — keep this restriction.
+- Commands return `Result<_, String>`; errors surface to the UI as machine-readable codes (`admin_required`, `handle64_missing`, `handle64_untrusted`) or free-form messages.
+
+## Frontend (ui/)
+
+- No build step: edit `ui/app.js` / `ui/style.css` directly and run `npm run dev`.
+- Tauri access is via `window.__TAURI__.core.invoke` (global Tauri enabled in `tauri.conf.json` with `withGlobalTauri: true`); there is no npm frontend dependency.
+- Bilingual UI: all strings live in the `I18N` object in `app.js` under `id` (Indonesian, default) and `en` keys, referenced by `data-i18n` attributes. **When adding user-facing text, add both languages.** Comments in the source are a mix of Indonesian and English.
+- Settings are loaded at boot (`get_settings` + `get_startup` startup-arg overrides) and saved via `save_settings`.
+
+## Conventions
+
+- Rust edition 2021; keep new Windows-specific code behind `#[cfg(windows)]` with a `#[cfg(not(windows))]` stub, matching the existing pattern.
+- serde structs use `#[serde(rename_all = "camelCase")]` so Rust snake_case matches JS camelCase across the IPC boundary.
+- Prefer editing `src-tauri/src/lib.rs` and the `ui/` files in place; the backend is deliberately one file.
+- Don't enable `bundle.active` or add a frontend bundler unless asked — the app is intentionally bundler-free.
+- Verify changes with `npm run dev` (requires Rust toolchain + WebView2 on Windows); there is no automated test suite.
