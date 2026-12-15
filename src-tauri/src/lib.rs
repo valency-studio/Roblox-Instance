@@ -460,6 +460,99 @@ mod h64 {
 }
 
 // ---------------------------------------------------------------------------
+// Update: cek GitHub Releases, unduh & jalankan installer
+// ---------------------------------------------------------------------------
+
+#[cfg(windows)]
+mod updater {
+    use std::os::windows::process::CommandExt;
+    use std::path::{Path, PathBuf};
+    use std::process::{Command, Stdio};
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    pub const REPO: &str = "valency-studio/Roblox-Instance";
+
+    fn run_ps(script: &str) -> Result<String, String> {
+        let mut cmd = Command::new("powershell");
+        cmd.args(["-NoProfile", "-NonInteractive", "-Command", script])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .creation_flags(CREATE_NO_WINDOW);
+        let out = cmd.output().map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).to_string())
+    }
+
+    pub fn fetch_latest() -> Result<(String, String, String), String> {
+        let script = format!(
+            "$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+try {{
+  $r = Invoke-RestMethod -Uri 'https://api.github.com/repos/{repo}/releases/latest' -Headers @{{ 'User-Agent' = 'rOBLOX-Multi' }} -UseBasicParsing
+  $asset = @($r.assets | Where-Object {{ $_.name -like '*-setup.exe' }})[0]
+  if (-not $asset) {{ $asset = @($r.assets | Where-Object {{ $_.name -like '*.exe' }})[0] }}
+  $url = if ($asset) {{ $asset.browser_download_url }} else {{ '' }}
+  $body = if ($r.body) {{ $r.body }} else {{ '' }}
+  ConvertTo-Json -Compress -Depth 3 @{{ version = ($r.tag_name -replace '^v', ''); changelog = $body; url = $url }}
+}} catch {{ exit 1 }}
+",
+            repo = REPO
+        );
+        let raw = run_ps(&script)?;
+        let v: serde_json::Value = serde_json::from_str(raw.trim()).map_err(|e| e.to_string())?;
+        let version = v["version"].as_str().unwrap_or("").trim().to_string();
+        let changelog = v["changelog"].as_str().unwrap_or("").to_string();
+        let url = v["url"].as_str().unwrap_or("").to_string();
+        if version.is_empty() {
+            return Err("invalid release payload".into());
+        }
+        Ok((version, changelog, url))
+    }
+
+    pub fn download(url: &str, dest: &Path) -> Result<PathBuf, String> {
+        if let Some(dir) = dest.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        let script = format!(
+            "$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+Invoke-WebRequest -Uri '{url}' -OutFile '{dest}' -UseBasicParsing
+",
+            url = url.replace('\'', "''"),
+            dest = dest.to_string_lossy().replace('\'', "''")
+        );
+        run_ps(&script)?;
+        Ok(dest.to_path_buf())
+    }
+
+    pub fn run_installer(path: &Path) -> Result<(), String> {
+        Command::new("cmd")
+            .args(["/C", "start", "", path.to_string_lossy().as_ref()])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+}
+
+#[cfg(not(windows))]
+mod updater {
+    use std::path::{Path, PathBuf};
+    pub fn fetch_latest() -> Result<(String, String, String), String> {
+        Err("Windows only".into())
+    }
+    pub fn download(_url: &str, _dest: &Path) -> Result<PathBuf, String> {
+        Err("Windows only".into())
+    }
+    pub fn run_installer(_path: &Path) -> Result<(), String> {
+        Err("Windows only".into())
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
 
@@ -911,6 +1004,94 @@ fn set_always_on_top(window: WebviewWindow, on: bool) -> Result<(), String> {
     window.set_always_on_top(on).map_err(|e| e.to_string())
 }
 
+fn current_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
+fn parse_version_parts(s: &str) -> Vec<u64> {
+    s.trim()
+        .trim_start_matches(['v', 'V'])
+        .split(|c| c == '.' || c == '-' || c == '+')
+        .map(|part| {
+            part.chars()
+                .take_while(|c| c.is_ascii_digit())
+                .collect::<String>()
+        })
+        .filter(|s| !s.is_empty())
+        .filter_map(|s| s.parse().ok())
+        .take(3)
+        .collect()
+}
+
+fn is_newer(latest: &str, current: &str) -> bool {
+    let l = parse_version_parts(latest);
+    let c = parse_version_parts(current);
+    if l.is_empty() || c.is_empty() {
+        return false;
+    }
+    for i in 0..3 {
+        let lv = l.get(i).copied().unwrap_or(0);
+        let cv = c.get(i).copied().unwrap_or(0);
+        if lv != cv {
+            return lv > cv;
+        }
+    }
+    false
+}
+
+fn update_file() -> PathBuf {
+    let base = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    base.join("rOBLOX-Multi").join("update-setup.exe")
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateInfo {
+    current: String,
+    latest: String,
+    available: bool,
+    changelog: String,
+    download_url: String,
+}
+
+#[tauri::command]
+fn check_update() -> Result<UpdateInfo, String> {
+    let (latest, changelog, download_url) = updater::fetch_latest()?;
+    let current = current_version();
+    Ok(UpdateInfo {
+        available: is_newer(&latest, &current),
+        current,
+        latest,
+        changelog,
+        download_url,
+    })
+}
+
+#[tauri::command]
+fn download_update(url: String) -> Result<String, String> {
+    let allowed = url.starts_with("https://github.com/")
+        || url.starts_with("https://objects.githubusercontent.com/");
+    if !allowed {
+        return Err("URL not allowed".into());
+    }
+    let dest = update_file();
+    updater::download(&url, &dest)?;
+    Ok(dest.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn install_update(state: State<'_, AppState>) -> Result<(), String> {
+    let path = update_file();
+    if !path.is_file() {
+        return Err("update_missing".into());
+    }
+    updater::run_installer(&path)?;
+    cleanup(&state);
+    std::process::exit(0);
+}
+
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
     let allowed = url.starts_with("https://www.roblox.com")
@@ -952,7 +1133,10 @@ pub fn run() {
             list_processes,
             kill_all,
             set_always_on_top,
-            open_url
+            open_url,
+            check_update,
+            download_update,
+            install_update
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

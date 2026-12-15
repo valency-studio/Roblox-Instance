@@ -4,7 +4,7 @@ Guidance for coding agents working in this repository.
 
 ## Project overview
 
-**rOBLOX Multi Instance** — a Windows desktop app (Tauri 2) that lets the user run multiple Roblox Player instances simultaneously. Version 2.2.1.
+**rOBLOX Multi Instance** — a Windows desktop app (Tauri 2) that lets the user run multiple Roblox Player instances simultaneously. Version 2.3.0.
 
 Related docs: `README.md` (user-facing overview, Indonesian) and `ARCHITECTURE.md` (detailed backend/frontend architecture, Indonesian). This file is the agent-oriented quick reference.
 
@@ -16,28 +16,31 @@ Two multi-instance methods:
 ## Repository layout
 
 ```
+.github/workflows/
+  release.yml         GitHub Action: build NSIS installer + release with auto changelog
 package.json          npm wrapper only; scripts: `npm run dev` (tauri dev), `npm run build` (tauri build)
 src-tauri/            Rust backend (crate `robolox-tauri`)
-  src/lib.rs          ~entire backend: Win32 modules, settings, all Tauri commands
+  src/lib.rs          ~entire backend: Win32 modules, settings, updater, all Tauri commands
   src/main.rs         thin entry point calling robolox_tauri_lib::run()
   tauri.conf.json     window (frameless, 1060x720), frontendDist = ../ui, bundling disabled
 ui/                   Frontend — plain static files, NO bundler/framework
-  index.html          single page; SVG sprite of icons + all views
-  app.js              ~1000 lines vanilla JS: i18n, settings state, all invoke() calls
-  style.css           ~1600 lines, theme via CSS variables
+  index.html          single page; SVG sprite of icons + all views + update modal (#updateModal)
+  app.js              ~1100 lines vanilla JS: i18n, settings state, update checker, all invoke() calls
+  style.css           ~1700 lines, theme via CSS variables
 ```
 
-There are no tests, no linters, and no CI configured.
+There are no tests and no linters. CI is a single GitHub Action (`.github/workflows/release.yml`) that builds the NSIS installer and publishes a GitHub release with an auto-generated changelog; it triggers on `v*` tags or manually via workflow_dispatch.
 
 ## Backend (src-tauri/src/lib.rs)
 
 - `mod win` — Windows-only Win32 helpers via `windows-sys 0.59`: process listing/killing (`CreateToolhelp32Snapshot`, `TerminateProcess`), named mutex creation, admin check. Tracked targets: `RobloxPlayerBeta.exe`, `RobloxCrashHandler.exe`, `RobloxPlayerLauncher.exe`. A `#[cfg(not(windows))]` stub keeps it compiling elsewhere.
 - `mod h64` — handle64 discovery, Authenticode verification (via PowerShell `Get-AuthenticodeSignature`, checks signer is Microsoft), download, and the `Monitor` type with stop-flag + current-PID tracking so child processes are killed on shutdown. Also has a non-Windows stub.
+- `mod updater` — in-app updates: PowerShell `Invoke-RestMethod` against the GitHub `releases/latest` API (picks the `-setup.exe` asset), `Invoke-WebRequest` download to `%APPDATA%\rOBLOX-Multi\update-setup.exe`, and `cmd /C start` to launch the installer. `is_newer()` compares 3 numeric version parts. `download_update` allowlists only GitHub URLs.
 - `Settings` — serde struct with camelCase JSON, persisted to `%APPDATA%\rOBLOX-Multi\tauri-settings.json`; `sanitize()` clamps all values (`mode` dark/light, `lang` id/en, `method` default/handle64, accent must be `#rrggbb`).
 - `AppState` — owns held mutex handles, the h64 monitor, and a cached signature-verification keyed by file path+size+mtime. Cleaned up on app exit (`RunEvent::ExitRequested`/`Exit`).
 - Startup CLI args parsed once: `--page=`, `--lang=`, `--mode=`, `--accent=`, `--popover=`.
-- All commands registered in `generate_handler!`: `get_startup`, `get_app_version`, `get_runtime_info`, `window_action`, `get_settings`, `save_settings`, `get_status`, `get_handle64_info`, `download_handle64`, `enable_multi`, `disable_multi`, `list_processes`, `kill_all`, `set_always_on_top`, `open_url`.
-- `open_url` intentionally allowlists only `https://www.roblox.com` and `https://wearedevs.net` — keep this restriction.
+- All commands registered in `generate_handler!`: `get_startup`, `get_app_version`, `get_runtime_info`, `window_action`, `get_settings`, `save_settings`, `get_status`, `get_handle64_info`, `download_handle64`, `enable_multi`, `disable_multi`, `list_processes`, `kill_all`, `set_always_on_top`, `open_url`, `check_update`, `download_update`, `install_update`.
+- `open_url` intentionally allowlists only `https://www.roblox.com` and `https://wearedevs.net`; `download_update` only GitHub URLs — keep both restrictions.
 - Commands return `Result<_, String>`; errors surface to the UI as machine-readable codes (`admin_required`, `handle64_missing`, `handle64_untrusted`) or free-form messages.
 
 ## Frontend (ui/)
@@ -52,5 +55,6 @@ There are no tests, no linters, and no CI configured.
 - Rust edition 2021; keep new Windows-specific code behind `#[cfg(windows)]` with a `#[cfg(not(windows))]` stub, matching the existing pattern.
 - serde structs use `#[serde(rename_all = "camelCase")]` so Rust snake_case matches JS camelCase across the IPC boundary.
 - Prefer editing `src-tauri/src/lib.rs` and the `ui/` files in place; the backend is deliberately one file.
-- Don't enable `bundle.active` or add a frontend bundler unless asked — the app is intentionally bundler-free.
+- Don't enable `bundle.active` or add a frontend bundler unless asked — the app is intentionally bundler-free. CI passes `--bundles nsis` explicitly, so keep `bundle.active: false` in `tauri.conf.json`.
+- Releases: bump `version` in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `package.json` together, then tag `v<version>` — the in-app updater compares its build version against GitHub release tags, so they must match.
 - Verify changes with `npm run dev` (requires Rust toolchain + WebView2 on Windows); there is no automated test suite.

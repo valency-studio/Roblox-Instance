@@ -12,6 +12,7 @@ Aplikasi desktop Windows untuk membuka **beberapa jendela Roblox Player sekaligu
 - Menutup semua proses Roblox dengan satu klik (dengan konfirmasi opsional).
 - Daftar proses Roblox yang sedang berjalan, disegarkan otomatis tiap 2 detik.
 - Tema gelap/terang, warna aksen kustom, dan **dua bahasa: Indonesia (bawaan) dan Inggris**.
+- **Update dalam aplikasi** — aplikasi mengecek versi terbaru dari GitHub Releases saat dibuka (auto) atau lewat tombol **Cek pembaruan** di halaman Tentang (manual). Jika ada versi baru, muncul popup berisi **changelog**, lalu installer diunduh dan dijalankan langsung dari aplikasi — **tanpa membuka situs unduh**.
 - opsi perilaku: aktif otomatis saat aplikasi dibuka, tutup proses saat mengaktifkan, konfirmasi sebelum menutup proses, selalu di atas jendela lain.
 
 ## Cara Pakai
@@ -39,17 +40,27 @@ npm run build      # build rilis (tauri build)
 ## Struktur Proyek
 
 ```
+.github/workflows/release.yml  GitHub Action: build NSIS installer + release dengan changelog otomatis
 ├── ui/                 Frontend statis (tanpa bundler)
-│   ├── index.html      Satu halaman: ikon SVG + tampilan home/settings/about
-│   ├── app.js          Logika UI, i18n (id/en), semua panggilan invoke()
+│   ├── index.html      Satu halaman: ikon SVG + tampilan home/settings/about + popup update
+│   ├── app.js          Logika UI, i18n (id/en), update checker, semua panggilan invoke()
 │   └── style.css       Tema & gaya (CSS variables)
 ├── src-tauri/          Backend Rust
-│   ├── src/lib.rs      Seluruh backend: Win32, pengaturan, perintah Tauri
+│   ├── src/lib.rs      Seluruh backend: Win32, pengaturan, update, perintah Tauri
 │   ├── src/main.rs     Titik masuk
 │   └── tauri.conf.json Konfigurasi jendela & build
 ├── AGENTS.md           Panduan untuk agen coding (AI)
 └── ARCHITECTURE.md     Detail arsitektur & alur kerja
 ```
+
+## Rilis (GitHub Actions)
+
+Rilis dibuat otomatis oleh workflow `.github/workflows/release.yml`:
+
+1. **Push tag** `v*` (mis. `git tag v2.3.0 && git push origin v2.3.0`) → build installer NSIS di runner Windows, generate changelog dari `git log` antar tag, lalu publikasikan GitHub Release dengan file `-setup.exe` terlampir.
+2. **Manual** (tab Actions → *Release* → *Run workflow*): isi input `tag` untuk sekaligus rilis, atau kosongkan untuk build saja (installer tersedia sebagai artifact workflow).
+
+Changelog release diisi otomatis dari commit antara tag sebelumnya dan tag yang rilis — tulis pesan commit yang jelas. Versi di `Cargo.toml`/`tauri.conf.json`/`package.json` harus sama dengan tag (tanpa prefix `v`), karena pembaruan dalam aplikasi membandingkannya dengan tag rilis GitHub.
 
 ## Dokumentasi
 

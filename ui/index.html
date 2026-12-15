@@ -407,6 +407,28 @@
               </section>
 
               <section class="about-section">
+                <div class="card">
+                  <div class="card-head">
+                    <div class="card-head-main">
+                      <div class="card-title">
+                        <svg class="ic"><use href="#i-download" /></svg>
+                        <span data-i18n="update.section">Pembaruan</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="card-body">
+                    <div class="row">
+                      <div class="row-text">
+                        <div class="row-title" data-i18n="update.autoCheck">Cek pembaruan otomatis</div>
+                        <p class="row-desc" data-i18n="update.autoCheckDesc">Aplikasi mengecek versi terbaru saat dibuka. Kamu juga bisa cek manual kapan saja.</p>
+                      </div>
+                      <button id="checkUpdateBtn" class="btn outline sm" type="button" data-i18n="update.check">Cek pembaruan</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="about-section">
                 <h3 class="section-title" data-i18n="about.community">Komunitas</h3>
                 <ul class="links">
                   <li>
@@ -443,6 +465,31 @@
   <div id="toast" class="toast" role="status">
     <span class="toast-dot"></span>
     <span id="toastText"></span>
+  </div>
+
+  <!-- Popup update -->
+  <div id="updateModal" class="update-overlay" hidden>
+    <div class="update-card" role="dialog" aria-modal="true">
+      <div class="update-head">
+        <span class="update-badge"><svg class="ic"><use href="#i-sparkles" /></svg></span>
+        <div class="update-head-text">
+          <h2 data-i18n="update.title">Update tersedia</h2>
+          <p class="update-versions mono">
+            <span id="updateCurrent">v—</span>
+            <span class="update-arrow">→</span>
+            <span id="updateLatest">v—</span>
+          </p>
+        </div>
+      </div>
+      <p class="update-desc" data-i18n="update.desc">Versi baru tersedia. Baca catatan perubahan di bawah, lalu perbarui langsung dari aplikasi.</p>
+      <div class="update-changelog-label" data-i18n="update.changelog">Catatan perubahan</div>
+      <div id="updateChangelog" class="update-changelog"></div>
+      <p id="updateStatus" class="update-status" hidden></p>
+      <div class="update-actions">
+        <button id="updateLater" class="btn ghost" type="button" data-i18n="update.later">Nanti</button>
+        <button id="updateInstall" class="btn primary" type="button" data-i18n="update.install">Perbarui Sekarang</button>
+      </div>
+    </div>
   </div>
 
   <!-- Popover melayang (di luar kartu supaya tidak terpotong) -->

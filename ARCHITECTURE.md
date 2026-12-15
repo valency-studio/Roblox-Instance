@@ -52,6 +52,14 @@ Prinsip desain:
   3. `parse_singleton_handles()` memfilter output baris yang berisi `ROBLOX_singletonEvent` / `ROBLOX_singletonMutex`, lalu `handle64 -c <handle> -y` menutup handle tersebut.
 - `Monitor` punya flag `stop: AtomicBool` dan `current_pid: AtomicU32`; `stop()`/`Drop` selalu mematikan child process handle64 yang sedang berjalan.
 
+### `mod updater` — Update dalam aplikasi
+
+- `fetch_latest()` — PowerShell `Invoke-RestMethod` ke `https://api.github.com/repos/valency-studio/Roblox-Instance/releases/latest`; memilih aset `-setup.exe` (fallback `.exe` apa pun) dan mengembalikan `(versi, changelog, urlUnduh)` sebagai JSON.
+- `download(url, dest)` — `Invoke-WebRequest` ke `%APPDATA%\rOBLOX-Multi\update-setup.exe`.
+- `run_installer(path)` — `cmd /C start` installer secara detached.
+- Perbandingan versi: `parse_version_parts()` + `is_newer()` membandingkan 3 komponen numerik (`x.y.z`) setelah membuang prefix `v`.
+- `download_update` menolak URL di luar allowlist `https://github.com/` dan `https://objects.githubusercontent.com/`.
+
 ### Pengaturan (`Settings`)
 
 - Field: `mode` (dark/light), `accent` (`#rrggbb`), `lang` (id/en), `method` (default/handle64), `autoEnable`, `killOnEnable`, `confirmKill`, `alwaysOnTop`.
@@ -86,6 +94,9 @@ Diparse sekali saat boot (`parse_startup`), diutamakan di atas settings tersimpa
 | `list_processes`, `kill_all` | Manajemen proses Roblox |
 | `get_handle64_info`, `download_handle64` | Status & unduhan handle64.exe |
 | `set_always_on_top` | Pin jendela |
+| `check_update` | Ambil rilis terbaru GitHub, bandingkan versi, kembalikan `UpdateInfo` (`current`, `latest`, `available`, `changelog`, `downloadUrl`) |
+| `download_update(url)` | Unduh installer ke `%APPDATA%\rOBLOX-Multi\update-setup.exe` (allowlist URL GitHub) |
+| `install_update` | Jalankan installer, bersihkan state, lalu keluar dari aplikasi |
 | `open_url` | **Allowlist ketat:** hanya `https://www.roblox.com` dan `https://wearedevs.net` |
 
 Kode error yang dikenali UI: `admin_required`, `handle64_missing`, `handle64_untrusted`.
@@ -118,10 +129,17 @@ enable_multi("handle64")
 - **`index.html`** — satu dokumen: sprite ikon SVG (`<symbol>`), sidebar navigasi, dan tiga `<section class="view">`: `#page-home`, `#page-settings`, `#page-about`. Jendela frameless dengan tombol sendiri (minimize/pin/close) lewat `window_action`.
 - **`app.js`** — vanilla JS, tanpa dependensi:
   - `I18N` — kamus string `id` (bawaan) dan `en`; elemen ditandai `data-i18n` / `data-i18n-title`. **String baru wajib ditambahkan ke kedua bahasa.**
-  - `state` tunggal (settings, enabled, instances, page, …) + fungsi render (`renderStatus`, `renderMethod`, `renderProcesses`, dst.).
-  - `init()` pada `DOMContentLoaded`: muat settings → timpa argumen startup → render → `refresh()` tiap **2 detik** (proses + status) → aktifkan otomatis bila `autoEnable`.
+  - `state` tunggal (settings, enabled, instances, page, update, …) + fungsi render (`renderStatus`, `renderMethod`, `renderProcesses`, dst.).
+  - Update: `checkUpdate(manual)` → `showUpdateModal(info)` (popup `#updateModal` + changelog markdown-ringan via `renderChangelogLight`) → `doUpdate()` unduh lalu `install_update`. Auto-check diam-diam ~2,5 detik setelah boot; tombol manual di halaman Tentang.
+  - `init()` pada `DOMContentLoaded`: muat settings → timpa argumen startup → render → `refresh()` tiap **2 detik** (proses + status) → auto-check update → aktifkan otomatis bila `autoEnable`.
   - Semua komunikasi backend lewat `invoke()`.
-- **`style.css`** — tema lewat CSS variables; `applyMode()`/`applyAccent()` menyuntikkan mode dan warna aksen; kontras teks aksen dihitung dengan `luminance()`.
+- **`style.css`** — tema lewat CSS variables; `applyMode()`/`applyAccent()` menyuntikkan mode dan warna aksen; kontras teks aksen dihitung dengan `luminance()`; modal update memakai overlay `.update-overlay` (z-index di atas popover).
+
+## CI — GitHub Actions (`.github/workflows/release.yml`)
+
+- Trigger: push tag `v*`, atau *workflow_dispatch* (input `tag` opsional — kosong = build tanpa rilis).
+- Langkah: resolve tag → generate `changelog.md` dari `git log` antar tag (fallback 20 commit terakhir) → setup Node/Rust + cache → `npx tauri build --bundles nsis` → upload artifact installer → (jika tag) buat GitHub Release via `softprops/action-gh-release` dengan `changelog.md` sebagai body dan `-setup.exe` sebagai lampiran.
+- `bundle.active` tetap `false` di `tauri.conf.json`; bundling NSIS hanya aktif lewat flag `--bundles nsis` di CI.
 
 ## File Data di `%APPDATA%\rOBLOX-Multi\`
 
@@ -129,3 +147,4 @@ enable_multi("handle64")
 |---|---|
 | `tauri-settings.json` | Pengaturan pengguna (camelCase) |
 | `handle64.exe` | Binari Sysinternals, diverifikasi tanda tangan Microsoft |
+| `update-setup.exe` | Installer update yang diunduh in-app (ditimpa tiap unduhan) |

@@ -119,7 +119,23 @@ const I18N = {
     "about.linkRobloxHint": "Buka halaman jelajah Roblox untuk mencari game.",
     "about.linkWeb": "Sumber ide awal",
     "about.linkWebHint": "Situs wearedevs.net, tempat aplikasi Multiple ROBLOX berasal.",
-    "about.madeWith": "Dibuat dengan hati oleh {team}."
+    "about.madeWith": "Dibuat dengan hati oleh {team}.",
+    "update.section": "Pembaruan",
+    "update.check": "Cek pembaruan",
+    "update.autoCheck": "Cek pembaruan otomatis",
+    "update.autoCheckDesc": "Aplikasi mengecek versi terbaru saat dibuka. Kamu juga bisa cek manual kapan saja.",
+    "update.title": "Update tersedia",
+    "update.desc": "Versi baru tersedia. Baca catatan perubahan di bawah, lalu perbarui langsung dari aplikasi — tanpa membuka situs unduh.",
+    "update.changelog": "Catatan perubahan",
+    "update.later": "Nanti",
+    "update.install": "Perbarui Sekarang",
+    "update.downloading": "Mengunduh installer…",
+    "update.installing": "Installer diunduh. Menjalankan installer…",
+    "toast.upToDate": "Sudah memakai versi terbaru ({v}).",
+    "toast.updateFail": "Gagal memeriksa pembaruan: {e}",
+    "toast.downloadFail": "Gagal mengunduh update: {e}",
+    "update.noInstaller": "Rilis terbaru tidak punya file installer.",
+    "update.changelogEmpty": "Tidak ada catatan perubahan."
   },
   en: {
     "nav.home": "Home",
@@ -233,7 +249,23 @@ const I18N = {
     "about.linkRobloxHint": "Open the Roblox discover page to find games.",
     "about.linkWeb": "Original idea source",
     "about.linkWebHint": "wearedevs.net, where the Multiple ROBLOX app comes from.",
-    "about.madeWith": "Made with care by {team}."
+    "about.madeWith": "Made with care by {team}.",
+    "update.section": "Updates",
+    "update.check": "Check for updates",
+    "update.autoCheck": "Automatic update checks",
+    "update.autoCheckDesc": "The app checks for the latest version when it opens. You can also check manually anytime.",
+    "update.title": "Update available",
+    "update.desc": "A new version is available. Read the changelog below, then update right from the app — no download site needed.",
+    "update.changelog": "Changelog",
+    "update.later": "Later",
+    "update.install": "Update now",
+    "update.downloading": "Downloading installer…",
+    "update.installing": "Installer downloaded. Launching installer…",
+    "toast.upToDate": "You are on the latest version ({v}).",
+    "toast.updateFail": "Update check failed: {e}",
+    "toast.downloadFail": "Update download failed: {e}",
+    "update.noInstaller": "The latest release has no installer file.",
+    "update.changelogEmpty": "No changelog available."
   }
 };
 
@@ -754,6 +786,99 @@ function buildPresets() {
 }
 
 // ---------------------------------------------------------------------------
+// Update (GitHub Releases)
+// ---------------------------------------------------------------------------
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+// Markdown ringan untuk changelog release GitHub (input sudah di-escape).
+function renderChangelogLight(src) {
+  const text = String(src || "").trim();
+  if (!text) return "";
+  return escapeHtml(text)
+    .replace(/^###### (.*)$/gm, "<h6>$1</h6>")
+    .replace(/^##### (.*)$/gm, "<h6>$1</h6>")
+    .replace(/^#### (.*)$/gm, "<h5>$1</h5>")
+    .replace(/^### (.*)$/gm, "<h5>$1</h5>")
+    .replace(/^## (.*)$/gm, "<h4>$1</h4>")
+    .replace(/^# (.*)$/gm, "<h4>$1</h4>")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[(.+?)\]\((https?:\/\/[^\s)]+)\)/g, "$1")
+    .replace(/^[-*] (.*)$/gm, "<li>$1</li>")
+    .split(/\n{2,}/)
+    .map((block) =>
+      /^<h\d>|^<li>/.test(block.trim()) ? block : "<p>" + block.replace(/\n/g, "<br>") + "</p>"
+    )
+    .join("");
+}
+
+function showUpdateModal(info) {
+  $("#updateCurrent").textContent = "v" + info.current;
+  $("#updateLatest").textContent = "v" + info.latest;
+  const changelog = $("#updateChangelog");
+  const html = renderChangelogLight(info.changelog);
+  changelog.innerHTML = html || "<p>" + escapeHtml(t("update.changelogEmpty")) + "</p>";
+  $("#updateStatus").hidden = true;
+  $("#updateInstall").disabled = false;
+  $("#updateInstall").textContent = t("update.install");
+  $("#updateLater").disabled = false;
+  $("#updateModal").hidden = false;
+}
+
+function closeUpdateModal() {
+  $("#updateModal").hidden = true;
+}
+
+async function checkUpdate(manual) {
+  let info;
+  try {
+    info = await invoke("check_update");
+  } catch (e) {
+    if (manual) toast(t("toast.updateFail", { e: String(e) }), "error");
+    return;
+  }
+  state.update = info;
+  if (!info || !info.available) {
+    if (manual) toast(t("toast.upToDate", { v: info ? info.current : "—" }), "success");
+    return;
+  }
+  if (!info.downloadUrl) {
+    if (manual) toast(t("update.noInstaller"), "warn");
+    return;
+  }
+  showUpdateModal(info);
+}
+
+async function doUpdate() {
+  const info = state.update;
+  if (!info || !info.downloadUrl) return;
+  const status = $("#updateStatus");
+  const install = $("#updateInstall");
+  const later = $("#updateLater");
+  install.disabled = true;
+  later.disabled = true;
+  status.hidden = false;
+  status.textContent = t("update.downloading");
+  try {
+    await invoke("download_update", { url: info.downloadUrl });
+    status.textContent = t("update.installing");
+    await invoke("install_update");
+    // Aplikasi ditutup; installer mengambil alih.
+  } catch (e) {
+    status.hidden = true;
+    install.disabled = false;
+    later.disabled = false;
+    toast(t("toast.downloadFail", { e: String(e) }), "error");
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Event
 // ---------------------------------------------------------------------------
 
@@ -884,6 +1009,11 @@ function bindEvents() {
   $$("[data-url]").forEach((b) => {
     b.addEventListener("click", () => openUrl(b.dataset.url));
   });
+
+  // Update
+  $("#checkUpdateBtn").addEventListener("click", () => checkUpdate(true));
+  $("#updateInstall").addEventListener("click", doUpdate);
+  $("#updateLater").addEventListener("click", closeUpdateModal);
 }
 
 // ---------------------------------------------------------------------------
@@ -975,6 +1105,9 @@ async function init() {
 
   await refresh();
   setInterval(refresh, 2000);
+
+  // Cek pembaruan otomatis (diam-diam; popup hanya muncul kalau ada versi baru)
+  setTimeout(() => checkUpdate(false), 2500);
 
   if (state.settings.autoEnable && !state.enabled) {
     enableMulti();

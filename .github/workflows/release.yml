@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag rilis (mis. v2.3.0). Kosongkan untuk build tanpa rilis."
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate changelog
+        shell: bash
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="v$(grep -m1 '^version' src-tauri/Cargo.toml | sed 's/.*"\(.*\)".*/\1/')"
+          fi
+          PREV=$(git tag --sort=-v:refname | grep -A1 -x "$TAG" | tail -n1 || true)
+          {
+            echo "## rOBLOX Multi ${TAG}"
+            echo ""
+            if [ -n "$PREV" ] && [ "$PREV" != "$TAG" ]; then
+              git log "${PREV}..${TAG}" --no-merges --pretty=format:'- %s (%h)'
+            else
+              git log -20 --no-merges --pretty=format:'- %s (%h)'
+            fi
+            echo ""
+            echo ""
+            echo "### Instalasi / Installation"
+            echo ""
+            echo "- Unduh file \`-setup.exe\` di bawah, jalankan, lalu buka aplikasi."
+            echo "- Download the \`-setup.exe\` file below, run it, then open the app."
+          } > changelog.md
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend CLI deps
+        run: npm ci
+
+      - name: Build Windows installer (NSIS)
+        run: npx tauri build --bundles nsis
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rOBLOX-Multi-${{ steps.meta.outputs.tag }}-windows-x64
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+
+      - name: Create GitHub release
+        if: github.event_name == 'push' || github.event.inputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: rOBLOX Multi ${{ steps.meta.outputs.tag }}
+          body_path: changelog.md
+          draft: false
+          prerelease: false
+          files: src-tauri/target/release/bundle/nsis/*-setup.exe
