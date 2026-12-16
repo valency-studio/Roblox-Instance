@@ -1,85 +1,111 @@
+<div align="center">
+
+<img src="ui/icon.png" alt="Roblox Multi Instance" width="96" />
+
 # Roblox Multi Instance
 
-Aplikasi desktop Windows untuk membuka **beberapa jendela Roblox Player sekaligus** di satu komputer. Dibangun dengan [Tauri 2](https://tauri.app) (Rust + WebView2), tanpa framework frontend — cukup HTML, CSS, dan JavaScript murni.
+**Buka beberapa jendela Roblox sekaligus — di satu komputer.**
 
-> Tidak ada file game yang diubah. Aplikasi ini hanya mengurus mekanisme *singleton* milik Roblox Player.
+Aplikasi desktop Windows yang mengurus mekanisme singleton Roblox Player.
+Gratis, tanpa akun, tanpa telemetri — dan tidak ada file game yang diubah.
+
+[![Versi](https://img.shields.io/github/v/release/valency-studio/Roblox-Instance?style=for-the-badge&label=versi)](https://github.com/valency-studio/Roblox-Instance/releases/latest)
+[![Unduhan](https://img.shields.io/github/downloads/valency-studio/Roblox-Instance/total?style=for-the-badge&label=unduhan)](https://github.com/valency-studio/Roblox-Instance/releases)
+[![Lisensi MIT](https://img.shields.io/badge/lisensi-MIT-blue?style=for-the-badge)](LICENSE)
+[![Windows](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?style=for-the-badge&logo=windows11&logoColor=white)](#unduh--instal)
+
+[⬇️ **Unduh untuk Windows**](https://github.com/valency-studio/Roblox-Instance/releases/latest) ·
+[🌐 Situs Web](https://valency-studio.github.io/Roblox-Instance/) ·
+[💬 Discord](https://discord.gg/Sd7HgWJMvk) ·
+[☕ Dukung di Trakteer](https://trakteer.id/valencystudio/tip)
+
+| CI & Keamanan | Status |
+|---|---|
+| Rilis otomatis | [![Release](https://img.shields.io/github/actions/workflow/status/valency-studio/Roblox-Instance/release.yml?style=flat-square&label=release)](https://github.com/valency-studio/Roblox-Instance/actions/workflows/release.yml) |
+| Analisis keamanan | [![CodeQL](https://img.shields.io/github/actions/workflow/status/valency-studio/Roblox-Instance/codeql.yml?style=flat-square&label=codeql)](https://github.com/valency-studio/Roblox-Instance/actions/workflows/codeql.yml) |
+| Bintang GitHub | ![Stars](https://img.shields.io/github/stars/valency-studio/Roblox-Instance?style=flat-square) |
+
+<img src="screenshots/screenshot-dark.png" alt="Roblox Multi Instance — tema gelap" width="720" />
+<img src="screenshots/screenshot-light.png" alt="Roblox Multi Instance — tema terang" width="720" />
+
+</div>
 
 ## Fitur
 
-- **Dua metode multi-instance:**
-  - **Default** — memegang mutex Windows `ROBLOX_singletonMutex` / `ROBLOX_singletonEvent` sehingga Roblox tidak bisa mendeteksi instance yang sudah berjalan. **Tanpa izin Administrator.**
-  - **Handle64** — monitor latar menutup handle singleton di setiap proses Roblox memakai `handle64.exe` dari Sysinternals. **Perlu izin Administrator** dan file `handle64.exe` bertanda tangan Microsoft (bisa diunduh langsung dari aplikasi).
-- Menutup semua proses Roblox dengan satu klik (dengan konfirmasi opsional).
-- Daftar proses Roblox yang sedang berjalan, disegarkan otomatis tiap 2 detik.
-- Tema gelap/terang, warna aksen kustom, dan **dua bahasa: Indonesia (bawaan) dan Inggris**.
-- **Update dalam aplikasi** — aplikasi mengecek versi terbaru dari GitHub Releases saat dibuka (auto) atau lewat tombol **Cek pembaruan** di halaman Tentang (manual). Jika ada versi baru, muncul popup berisi **changelog**, lalu installer diunduh dan **diinstal secara otomatis/silent** dari aplikasi — tanpa membuka situs unduh dan tanpa dialog instalasi.
-- opsi perilaku: aktif otomatis saat aplikasi dibuka, tutup proses saat mengaktifkan, konfirmasi sebelum menutup proses, selalu di atas jendela lain.
+- ✅ **Dua metode multi-instance** — Default (mutex, tanpa admin) atau Handle64 (handle closer Sysinternals, butuh admin)
+- ✅ **Update dalam aplikasi** — auto-check saat dibuka, popup changelog, instalasi single-exe tanpa dialog, tanpa buka browser
+- ✅ **Tema gelap/terang** + warna aksen kustom, jendela frameless
+- ✅ **Dua bahasa** — Indonesia (bawaan) & Inggris
+- ✅ **Manajemen proses** — daftar proses Roblox live, tutup semua dengan satu klik
+- ✅ **Ringan & bersih** — Tauri 2 (Rust + WebView2), tanpa Electron, tanpa bundler, tanpa telemetri
 
-## Cara Pakai
+## Unduh & Instal
 
-1. Jalankan aplikasi ini.
-2. Klik **Aktifkan Multi-Instance** (pilih metode bila perlu).
-3. Buka Roblox seperti biasa, lalu buka lagi untuk jendela kedua dan seterusnya.
-4. **Biarkan aplikasi ini tetap terbuka** selama bermain — jika ditutup, Roblox kembali ke satu jendela.
+| Paket | Untuk siapa | Cara |
+|---|---|---|
+| **`Roblox Multi Instance.exe`** | Kamu yang tidak mau instal | Unduh, klik dua kali, selesai |
+| **`...-setup.exe`** | Kamu yang mau terinstal rapi | Jalankan installer (update in-app dipasang silent) |
 
-## Persyaratan & Menjalankan dari Sumber
+Ambil dari [halaman Rilis](https://github.com/valency-studio/Roblox-Instance/releases/latest).
 
-- **Windows 10/11** (x64) — metode lain di luar Windows tidak berfungsi.
-- [Rust toolchain](https://rustup.rs) (edition 2021)
-- [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (bawaan Windows 11)
-- Node.js + npm (hanya untuk menjalankan `@tauri-apps/cli`)
+**Persyaratan:** Windows 10/11 x64 · WebView2 Runtime (bawaan Windows 11).
+Mode **Handle64** butuh menjalankan aplikasi sebagai Administrator; `handle64.exe` diunduh langsung dari aplikasi ke `%APPDATA%\Roblox-Multi\` dan **hanya diterima bila bertanda tangan Microsoft** (verifikasi Authenticode).
+
+### Dari sumber
 
 ```bash
-npm install        # sekali saja, mengunduh @tauri-apps/cli
+npm install        # sekali saja (tauri CLI)
 npm run dev        # mode pengembangan
-npm run build      # build rilis (tauri build)
+npm run build      # build rilis
 ```
 
-> Mode Handle64 memerlukan aplikasi dijalankan sebagai Administrator. `handle64.exe` diunduh ke `%APPDATA%\Roblox-Multi\` dan diverifikasi tanda tangan Microsoft sebelum dipakai.
+Butuh [Rust toolchain](https://rustup.rs). Lihat [ARCHITECTURE.md](ARCHITECTURE.md) untuk detail backend/frontend.
 
-## Struktur Proyek
+## Cara Kerja
 
-```
-.github/workflows/release.yml  GitHub Action: build NSIS installer + release dengan changelog otomatis
-├── ui/                 Frontend statis (tanpa bundler)
-│   ├── index.html      Satu halaman: ikon SVG + tampilan home/settings/about + popup update
-│   ├── app.js          Logika UI, i18n (id/en), update checker, semua panggilan invoke()
-│   └── style.css       Tema & gaya (CSS variables)
-├── src-tauri/          Backend Rust
-│   ├── src/lib.rs      Seluruh backend: Win32, pengaturan, update, perintah Tauri
-│   ├── src/main.rs     Titik masuk
-│   └── tauri.conf.json Konfigurasi jendela & build
-├── AGENTS.md           Panduan untuk agen coding (AI)
-└── ARCHITECTURE.md     Detail arsitektur & alur kerja
-```
+| Metode | Cara | Admin? |
+|---|---|---|
+| **Default** | Aplikasi memegang mutex `ROBLOX_singletonMutex` / `ROBLOX_singletonEvent` sehingga cek singleton Roblox gagal | Tidak |
+| **Handle64** | Monitor latar menutup handle singleton di tiap `RobloxPlayerBeta.exe` via `handle64.exe` | Ya |
 
-## Rilis (GitHub Actions)
+**Cara pakai:** aktifkan multi-instance → buka Roblox seperti biasa → buka lagi untuk jendela kedua, ketiga, dan seterusnya. Biarkan aplikasi tetap terbuka selama bermain.
 
-Rilis dibuat otomatis oleh workflow `.github/workflows/release.yml`. Changelog diisi otomatis dari `git log` antar tag.
+## Rilis & Otomasi
 
-| Cara | Perilaku |
-|---|---|
-| **Push ke `main`** dengan versi aplikasi berubah | Rilis otomatis: tag `v<versi>` dibuat bila belum pernah dirilis. Versi sama = workflow jalan tapi skip (hemis CI). |
-| **Push tag** `v*` | Rilis (ulang) tag tersebut. |
-| **Manual** (Actions → *Release* → *Run workflow*), input `tag` diisi | Rilis (ulang) tag yang diisi. |
-| **Manual**, input `tag` dikosongkan | Pakai versi aplikasi: jika tag/release-nya sudah ada, **release + tag lama dihapus lalu dibuat ulang**. |
+- 🚀 **Rilis otomatis** ([`release.yml`](.github/workflows/release.yml)): push ke `main` dengan versi aplikasi berubah → GitHub Action build installer NSIS + single exe, generate changelog dari commit, dan publikasikan GitHub Release (`v<versi>`). Tag manual / dispatch juga bisa — rilis lama dihapus lalu dibuat ulang.
+- 🔒 **CodeQL** ([`codeql.yml`](.github/workflows/codeql.yml)): analisis keamanan Rust otomatis tiap push ke `main`, PR, dan jadwal mingguan.
+- 🔄 **Updater in-app**: aplikasi membandingkan versinya dengan tag rilis GitHub; update single-exe diunduh ke `%TEMP%`, file ditukar, aplikasi jalan ulang — semua otomatis.
 
-Setiap rilis berisi dua aset Windows x64:
+## Komunitas & Dukungan
 
-- **`Roblox Multi Instance.exe`** — single/portable exe, tanpa instal. Ini juga yang dipakai updater in-app.
-- **`...-setup.exe`** — installer NSIS (fallback updater jika exe tidak tersedia; dipasang silent `/S`).
+- 💬 **[Discord](https://discord.gg/Sd7HgWJMvk)** — ngobrol, cari bantuan, ide fitur
+- ☕ **[Trakteer](https://trakteer.id/valencystudio/tip)** — dukung pengembangan (dalam aplikasi juga ada tombol *Dukung Kami*)
+- 🐛 **Lapor bug:** [buat Issue](https://github.com/valency-studio/Roblox-Instance/issues/new) — sertakan versi aplikasi (halaman Tentang), Windows versi berapa, dan langkah reproduksinya
+- 💡 **Request fitur:** [buat Issue](https://github.com/valency-studio/Roblox-Instance/issues/new) dengan label `enhancement` — jelaskan masalahnya dulu, baru solusinya
 
-Cara memicu rilis: naikkan `version` di `Cargo.toml` + `tauri.conf.json` + `package.json` (bersamaan), commit, push ke `main` — release muncul sendiri. Versi aplikasi harus sama dengan tag (tanpa prefix `v`), karena pembaruan dalam aplikasi membandingkannya dengan tag rilis GitHub.
+## Berkontribusi
 
-## Situs Web
+Semua kontribusi diterima — kode, dokumentasi, terjemahan, atau laporan bug.
 
-Landing page resmi: **https://valency-studio.github.io/Roblox-Instance/** — sumbernya di branch `pages` (branch terpisah, hanya berisi `index.html` + `icon.png`, tanpa build step).
+1. **Fork** repo ini, lalu buat branch dari `main`:
+   ```bash
+   git checkout -b fitur/keren
+   ```
+2. **Ubah kode** — backend sengaja satu file ([`src-tauri/src/lib.rs`](src-tauri/src/lib.rs)); frontend tanpa bundler ([`ui/`](ui/)). Wajib baca [AGENTS.md](AGENTS.md) (konvensi) dan [ARCHITECTURE.md](ARCHITECTURE.md).
+3. **Teks UI wajib dua bahasa** — tambahkan string ke `I18N` (`id` **dan** `en`) di [`ui/app.js`](ui/app.js).
+4. **Tes** dengan `npm run dev`; pastikan `cargo check` lolos.
+5. **Commit** dengan pesan yang jelas (changelog rilis dibuat dari commit ini), lalu kirim **Pull Request** ke `main`.
+
+> ⚠️ Jangan naikkan versi aplikasi sembarangan di PR — versi = pemicu rilis otomatis. Jangan longgarkan allowlist `open_url`/`download_update`.
 
 ## Dokumentasi
 
-- **[ARCHITECTURE.md](ARCHITECTURE.md)** — arsitektur lengkap: modul Rust, IPC, alur kedua metode, penyimpanan pengaturan.
-- **[AGENTS.md](AGENTS.md)** — panduan kontribusi untuk agen coding / developer yang ingin memodifikasi kode.
+- [ARCHITECTURE.md](ARCHITECTURE.md) — arsitektur lengkap (modul Rust, IPC, alur metode & update, CI)
+- [AGENTS.md](AGENTS.md) — panduan untuk developer & agen coding
+- [Situs Web](https://valency-studio.github.io/Roblox-Instance/) — landing page
 
 ## Lisensi
 
-Lihat [LICENSE](LICENSE). Gratis digunakan, tanpa akun, tanpa telemetri.
+[MIT](LICENSE) © 2026 Valency Studio.
+
+<sub>Proyek independen. Tidak berafiliasi dengan Roblox Corporation. Roblox adalah merek dagang Roblox Corporation.</sub>
