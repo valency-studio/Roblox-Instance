@@ -60,6 +60,8 @@ const I18N = {
     "proc.more": "+ {n} proses lainnya",
     "proc.kill": "Tutup Semua Proses",
     "proc.confirm": "Klik lagi untuk konfirmasi",
+    "toast.needKill": "Roblox masih berjalan — tutup dulu prosesnya agar multi-instance berlaku.",
+    "toast.killAndEnable": "Tutup & aktifkan",
     "proc.pid": "PID",
     "guide.title": "Cara Pakai",
     "guide.s1t": "Aktifkan multi-instance",
@@ -196,6 +198,8 @@ const I18N = {
     "proc.more": "+ {n} more processes",
     "proc.kill": "Close All Processes",
     "proc.confirm": "Click again to confirm",
+    "toast.needKill": "Roblox is still running — close its processes first for multi-instance to apply.",
+    "toast.killAndEnable": "Close & enable",
     "proc.pid": "PID",
     "guide.title": "How to Use",
     "guide.s1t": "Turn on multi-instance",
@@ -567,14 +571,27 @@ function resetConfirmKill() {
   $("#killHint").hidden = true;
 }
 
-function toast(text, kind) {
+function toast(text, kind, action) {
   const el = $("#toast");
   $("#toastText").textContent = text;
   el.className = "toast show" + (kind ? " " + kind : "");
+  const act = $("#toastAction");
+  if (action && action.label && typeof action.onClick === "function") {
+    act.hidden = false;
+    act.textContent = action.label;
+    act.onclick = () => {
+      el.classList.remove("show");
+      act.onclick = null;
+      action.onClick();
+    };
+  } else {
+    act.hidden = true;
+    act.onclick = null;
+  }
   if (state.toastTimer) clearTimeout(state.toastTimer);
   state.toastTimer = setTimeout(() => {
     el.classList.remove("show");
-  }, 4000);
+  }, action ? 6000 : 4000);
 }
 
 // ---------------------------------------------------------------------------
@@ -679,8 +696,28 @@ async function disableMulti() {
 }
 
 function toggleMulti() {
-  if (state.enabled) disableMulti();
-  else enableMulti();
+  if (state.enabled) {
+    disableMulti();
+    return;
+  }
+  // Metode default tidak memengaruhi proses Roblox yang sudah berjalan;
+  // ingatkan user untuk force close bila killOnEnable mati.
+  const defaultMethod = state.settings.method !== "handle64";
+  if (defaultMethod && !state.settings.killOnEnable && state.processes.length > 0) {
+    toast(t("toast.needKill"), "warn", {
+      label: t("toast.killAndEnable"),
+      onClick: async () => {
+        try {
+          await invoke("kill_all");
+        } catch (e) {
+          /* biarkan tetap coba aktifkan */
+        }
+        enableMulti();
+      }
+    });
+    return;
+  }
+  enableMulti();
 }
 
 async function killAllProcesses() {
