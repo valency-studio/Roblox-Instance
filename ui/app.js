@@ -22,6 +22,8 @@ const I18N = {
     "side.instanceOne": "1 instance",
     "side.instances": "{n} instance",
     "common.hex": "HEX",
+    "common.decrease": "Kurangi",
+    "common.increase": "Tambah",
     "status.on": "Aktif",
     "status.off": "Nonaktif",
     "home.title": "Beranda",
@@ -34,7 +36,7 @@ const I18N = {
     "hero.onDescH64": "Aplikasi sedang membersihkan handle singleton Roblox. Buka Roblox beberapa kali.",
     "hero.offDesc": "Aktifkan dulu, lalu buka Roblox lebih dari sekali.",
     "method.title": "Metode",
-    "method.defaultDesc": "Memakai mutex Windows (ROBLOX_singletonEvent). Tidak perlu izin Administrator.",
+    "method.defaultDesc": "Memakai mutex Windows (ROBLOX_singletonMutex & ROBLOX_singletonEvent). Tidak perlu izin Administrator.",
     "method.handle64Desc": "Menutup handle singleton tiap proses Roblox lewat Handle64 dari Sysinternals. Perlu izin Administrator.",
     "method.locked": "Nonaktifkan dulu untuk mengganti metode.",
     "h64.found": "[handle64 ditemukan]",
@@ -59,6 +61,7 @@ const I18N = {
     "proc.empty": "Tidak ada proses Roblox berjalan",
     "proc.emptyHint": "Buka Roblox Player untuk melihatnya di sini.",
     "proc.more": "+ {n} proses lainnya",
+    "proc.showLess": "Tampilkan lebih sedikit",
     "proc.kill": "Tutup Semua Proses",
     "proc.confirm": "Klik lagi untuk konfirmasi",
     "toast.needKill": "Roblox masih berjalan — tutup dulu prosesnya agar multi-instance berlaku.",
@@ -109,7 +112,7 @@ const I18N = {
     "about.licenseChip": "Gratis",
     "about.highlights": "Sorotan",
     "about.h1": "Dua metode multi-instance: Default (mutex) dan Handle64 (Sysinternals), jadi beberapa jendela game bisa terbuka bersamaan.",
-    "about.h2": "Satu klik untuk mengaktifkan, menutup proses Roblox dengan rapi, dan membuka Roblox.",
+    "about.h2": "Satu klik untuk mengaktifkan, menutup proses Roblox dengan rapi, dan membuka halaman Roblox.",
     "about.h3": "Hanya mengurus Roblox Player. Roblox Studio dan data game tidak disentuh.",
     "about.h4": "Gratis digunakan, tanpa akun, dan tanpa telemetri yang tidak kamu minta.",
     "about.details": "Detail",
@@ -125,6 +128,7 @@ const I18N = {
     "about.madeWith": "Dibuat dengan hati oleh {team}.",
     "update.section": "Pembaruan",
     "update.check": "Cek pembaruan",
+    "update.checking": "Memeriksa…",
     "update.autoCheck": "Cek pembaruan otomatis",
     "update.autoCheckDesc": "Aplikasi mengecek versi terbaru saat dibuka. Kamu juga bisa cek manual kapan saja.",
     "update.title": "Update tersedia",
@@ -132,12 +136,12 @@ const I18N = {
     "update.changelog": "Catatan perubahan",
     "update.later": "Nanti",
     "update.install": "Perbarui Sekarang",
-    "update.downloading": "Mengunduh installer…",
-    "update.installing": "Installer diunduh. Menginstal diam-diam… aplikasi akan tertutup sebentar.",
+    "update.downloading": "Mengunduh pembaruan…",
+    "update.installing": "Pembaruan diunduh. Memasang… aplikasi akan tertutup sebentar.",
     "toast.upToDate": "Sudah memakai versi terbaru ({v}).",
     "toast.updateFail": "Gagal memeriksa pembaruan: {e}",
     "toast.downloadFail": "Gagal mengunduh update: {e}",
-    "update.noInstaller": "Rilis terbaru tidak punya file installer.",
+    "update.noInstaller": "Rilis terbaru tidak punya file yang bisa diunduh.",
     "update.changelogEmpty": "Tidak ada catatan perubahan.",
     "afk.title": "Anti AFK",
     "afk.pageSubtitle": "Atur input berkala untuk semua jendela Roblox. Tooltip hitung mundur 10 detik muncul di dekat kursor sebelum aksi dijalankan.",
@@ -147,7 +151,8 @@ const I18N = {
     "afk.enableDesc": "Saat aktif, input dikirim ke tiap jendela Roblox sesuai interval.",
     "afk.key": "Tombol aksi",
     "afk.keyDesc": "Tombol yang ditekan saat Anti AFK berjalan. Klik lalu tekan tombol pilihanmu.",
-    "afk.keyHint": "Tekan tombol apa saja…",
+    "afk.keyHint": "Tekan tombol atau klik mouse apa saja… (klik di luar untuk batal)",
+    "afk.supported": "Didukung: tombol keyboard, F1–F12, tombol mouse, dan scroll.",
     "afk.pressCount": "Jumlah tekan",
     "afk.pressCountDesc": "Berapa kali tombol ditekan per jendela setiap interval.",
     "afk.interval": "Interval",
@@ -184,6 +189,8 @@ const I18N = {
     "side.instanceOne": "1 instance",
     "side.instances": "{n} instances",
     "common.hex": "HEX",
+    "common.decrease": "Decrease",
+    "common.increase": "Increase",
     "status.on": "Active",
     "status.off": "Inactive",
     "home.title": "Home",
@@ -196,7 +203,7 @@ const I18N = {
     "hero.onDescH64": "The app is clearing the Roblox singleton handles. Open Roblox several times.",
     "hero.offDesc": "Turn it on first, then open Roblox more than once.",
     "method.title": "Method",
-    "method.defaultDesc": "Uses a Windows mutex (ROBLOX_singletonEvent). No Administrator rights needed.",
+    "method.defaultDesc": "Uses Windows mutexes (ROBLOX_singletonMutex & ROBLOX_singletonEvent). No Administrator rights needed.",
     "method.handle64Desc": "Closes the singleton handle in each Roblox process with Handle64 from Sysinternals. Needs Administrator rights.",
     "method.locked": "Turn it off first to change the method.",
     "h64.found": "[handle64 found]",
@@ -221,6 +228,7 @@ const I18N = {
     "proc.empty": "No Roblox processes running",
     "proc.emptyHint": "Open Roblox Player to see them here.",
     "proc.more": "+ {n} more processes",
+    "proc.showLess": "Show fewer",
     "proc.kill": "Close All Processes",
     "proc.confirm": "Click again to confirm",
     "toast.needKill": "Roblox is still running — close its processes first for multi-instance to apply.",
@@ -271,7 +279,7 @@ const I18N = {
     "about.licenseChip": "Free",
     "about.highlights": "Highlights",
     "about.h1": "Two multi-instance methods: Default (mutex) and Handle64 (Sysinternals), so several game windows can stay open together.",
-    "about.h2": "One click to turn on, close Roblox processes cleanly, and open Roblox.",
+    "about.h2": "One click to turn on, close Roblox processes cleanly, and open the Roblox page.",
     "about.h3": "Only handles Roblox Player. Roblox Studio and game data are not touched.",
     "about.h4": "Free to use, with no accounts and no telemetry you did not ask for.",
     "about.details": "Details",
@@ -287,6 +295,7 @@ const I18N = {
     "about.madeWith": "Made with care by {team}.",
     "update.section": "Updates",
     "update.check": "Check for updates",
+    "update.checking": "Checking…",
     "update.autoCheck": "Automatic update checks",
     "update.autoCheckDesc": "The app checks for the latest version when it opens. You can also check manually anytime.",
     "update.title": "Update available",
@@ -294,12 +303,12 @@ const I18N = {
     "update.changelog": "Changelog",
     "update.later": "Later",
     "update.install": "Update now",
-    "update.downloading": "Downloading installer…",
-    "update.installing": "Installer downloaded. Installing silently… the app will close briefly.",
+    "update.downloading": "Downloading update…",
+    "update.installing": "Update downloaded. Installing… the app will close briefly.",
     "toast.upToDate": "You are on the latest version ({v}).",
     "toast.updateFail": "Update check failed: {e}",
     "toast.downloadFail": "Update download failed: {e}",
-    "update.noInstaller": "The latest release has no installer file.",
+    "update.noInstaller": "The latest release has no downloadable file.",
     "update.changelogEmpty": "No changelog available.",
     "afk.title": "Anti AFK",
     "afk.pageSubtitle": "Configure periodic input for all Roblox windows. A 10-second countdown tooltip appears near the cursor before the action runs.",
@@ -309,7 +318,8 @@ const I18N = {
     "afk.enableDesc": "When on, input is sent to each Roblox window on the chosen interval.",
     "afk.key": "Action key",
     "afk.keyDesc": "The key pressed while Anti AFK runs. Click, then press the key you want.",
-    "afk.keyHint": "Press any key…",
+    "afk.keyHint": "Press any key or mouse button… (click outside to cancel)",
+    "afk.supported": "Supported: keyboard keys, F1–F12, mouse buttons, and scroll.",
     "afk.pressCount": "Press count",
     "afk.pressCountDesc": "How many times the key is pressed per window on each interval.",
     "afk.interval": "Interval",
@@ -370,15 +380,21 @@ const state = {
   afkLastRun: 0,
   afkRecording: false,
   afkIgnoreClick: false,
+  afkBusy: false,
   startupPopover: "",
   openPopover: null,
   h64: { found: false, trusted: false, admin: false },
   h64Busy: false,
   processes: [],
+  processesExpanded: false,
+  processSignature: "",
   confirmArmed: false,
   confirmTimer: null,
   saveTimer: null,
   toastTimer: null,
+  updateChecking: false,
+  updateBusy: false,
+  updateReturnFocus: null,
   about: { version: "", platform: "", arch: "", runtime: "" }
 };
 
@@ -422,7 +438,9 @@ function applyMode() {
   document.documentElement.classList.toggle("dark", dark);
   document.documentElement.classList.toggle("light", !dark);
   $$("#modeSeg button").forEach((b) => {
-    b.classList.toggle("active", b.dataset.mode === (dark ? "dark" : "light"));
+    const active = b.dataset.mode === (dark ? "dark" : "light");
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", active ? "true" : "false");
   });
 }
 
@@ -447,9 +465,14 @@ function applyLanguage() {
   $$("[data-i18n-title]").forEach((el) => {
     el.title = t(el.dataset.i18nTitle);
   });
+  $$("[data-i18n-aria]").forEach((el) => {
+    el.setAttribute("aria-label", t(el.dataset.i18nAria));
+  });
   $("#langValue").textContent = lang === "en" ? "English" : "Bahasa Indonesia";
   $$("#langMenu button").forEach((b) => {
-    b.classList.toggle("selected", b.dataset.lang === lang);
+    const selected = b.dataset.lang === lang;
+    b.classList.toggle("selected", selected);
+    b.setAttribute("aria-selected", selected ? "true" : "false");
   });
   $("#aboutMade").textContent = t("about.madeWith", { team: TEAM });
   renderCollapseTitle();
@@ -463,14 +486,33 @@ function applyLanguage() {
 
 function renderCollapseTitle() {
   const collapsed = $("#app").classList.contains("collapsed");
-  $("#collapseBtn").title = t(collapsed ? "nav.expand" : "nav.collapse");
+  const label = t(collapsed ? "nav.expand" : "nav.collapse");
+  const btn = $("#collapseBtn");
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
+  $$(".nav-item").forEach((b) => {
+    const meta = PAGE_META[b.dataset.page];
+    if (collapsed && meta) {
+      b.title = t(meta.key);
+    } else {
+      b.removeAttribute("title");
+    }
+  });
 }
 
 function showPage(page) {
   if (!PAGE_META[page]) page = "home";
   state.page = page;
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === "page-" + page));
-  $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
+  $$(".nav-item").forEach((b) => {
+    const active = b.dataset.page === page;
+    b.classList.toggle("active", active);
+    if (active) {
+      b.setAttribute("aria-current", "page");
+    } else {
+      b.removeAttribute("aria-current");
+    }
+  });
   renderPageMeta();
 }
 
@@ -494,6 +536,8 @@ function renderStatus() {
   pill.classList.toggle("on", on);
   pill.classList.toggle("off", !on);
   $("#statusText").textContent = on ? t("status.on") : t("status.off");
+  const powerCard = $("#powerCard");
+  if (powerCard) powerCard.classList.toggle("is-active", on);
   $("#heroTitle").textContent = on ? t("hero.onTitle") : t("hero.offTitle");
   $("#heroDesc").textContent = on
     ? t(method === "handle64" ? "hero.onDescH64" : "hero.onDescDefault")
@@ -554,30 +598,59 @@ function renderMethod() {
 
 function renderPinButton() {
   const pin = $("#pinBtn");
-  pin.classList.toggle("active", Boolean(state.settings.alwaysOnTop));
-  pin.title = state.settings.alwaysOnTop ? t("tb.unpin") : t("tb.pin");
+  const pinned = Boolean(state.settings.alwaysOnTop);
+  pin.classList.toggle("active", pinned);
+  pin.setAttribute("aria-pressed", pinned ? "true" : "false");
+  pin.title = pinned ? t("tb.unpin") : t("tb.pin");
+  pin.setAttribute("aria-label", pin.title);
+}
+
+function processKind(name) {
+  const n = String(name || "").toLowerCase();
+  if (n === "robloxplayerbeta.exe") return "live";
+  if (n === "robloxcrashhandler.exe") return "warn";
+  if (n === "robloxplayerlauncher.exe") return "info";
+  return "muted";
 }
 
 function renderProcesses() {
   const list = $("#procList");
   const procs = state.processes;
   $("#procCount").textContent = String(procs.length);
+  const limit = 5;
+  const expanded = state.processesExpanded;
+  const visible = expanded ? procs : procs.slice(0, limit);
+  const signature =
+    state.settings.lang +
+    "|" +
+    (expanded ? "all" : "top") +
+    "|" +
+    procs.map((p) => p.pid + ":" + p.name).join(",");
+  if (signature === state.processSignature) return;
+  state.processSignature = signature;
   list.innerHTML = "";
   if (procs.length === 0) {
     const empty = document.createElement("div");
     empty.className = "proc-empty";
-    empty.textContent = t("proc.empty");
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("class", "ic");
+    icon.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#i-activity");
+    icon.appendChild(use);
+    const text = document.createElement("span");
+    text.textContent = t("proc.empty");
     const small = document.createElement("small");
     small.textContent = t("proc.emptyHint");
-    empty.appendChild(small);
+    empty.append(icon, text, small);
     list.appendChild(empty);
     return;
   }
-  procs.slice(0, 5).forEach((p) => {
+  visible.forEach((p) => {
     const row = document.createElement("div");
     row.className = "proc-item";
     const dot = document.createElement("span");
-    dot.className = "pdot";
+    dot.className = "pdot " + processKind(p.name);
     const name = document.createElement("span");
     name.className = "proc-name";
     name.textContent = p.name;
@@ -587,10 +660,18 @@ function renderProcesses() {
     row.append(dot, name, pid);
     list.appendChild(row);
   });
-  if (procs.length > 5) {
-    const more = document.createElement("div");
+  if (procs.length > limit) {
+    const more = document.createElement("button");
+    more.type = "button";
     more.className = "proc-more";
-    more.textContent = t("proc.more", { n: procs.length - 5 });
+    more.setAttribute("aria-expanded", expanded ? "true" : "false");
+    more.textContent = expanded
+      ? t("proc.showLess")
+      : t("proc.more", { n: procs.length - limit });
+    more.addEventListener("click", () => {
+      state.processesExpanded = !expanded;
+      renderProcesses();
+    });
     list.appendChild(more);
   }
 }
@@ -651,11 +732,13 @@ function renderAfk() {
   pill.classList.toggle("on", running);
   pill.classList.toggle("off", !running);
   $("#afkStatusText").textContent = running ? t("status.on") : t("status.off");
+  const keyBtn = $("#afkKeyBtn");
   if (!state.afkRecording) {
-    $("#afkKeyBtn").textContent = afkKeyLabel(state.settings.antiAfkKey);
+    keyBtn.textContent = afkKeyLabel(state.settings.antiAfkKey);
     $("#afkKeyHint").hidden = true;
-    $("#afkKeyBtn").classList.remove("recording");
+    keyBtn.classList.remove("recording");
   }
+  keyBtn.setAttribute("aria-busy", state.afkBusy ? "true" : "false");
   const pressInput = $("#afkPressCount");
   if (document.activeElement !== pressInput) {
     pressInput.value = String(state.settings.antiAfkPressCount);
@@ -664,8 +747,13 @@ function renderAfk() {
   if (document.activeElement !== intervalInput) {
     intervalInput.value = String(state.settings.antiAfkInterval);
   }
+  $("#afkPressDown").disabled = state.afkBusy || state.settings.antiAfkPressCount <= 1;
+  $("#afkPressUp").disabled = state.afkBusy || state.settings.antiAfkPressCount >= 10;
+  $("#afkIntervalDown").disabled = state.afkBusy || state.settings.antiAfkInterval <= 1;
+  $("#afkIntervalUp").disabled = state.afkBusy || state.settings.antiAfkInterval >= 120;
   $("#afkIntervalUnit").textContent = t("afk.intervalUnit");
   $("#afkTriggerBtn").disabled = !running;
+  $("#afkSwitch").setAttribute("aria-busy", state.afkBusy ? "true" : "false");
   const info = $("#afkInfo");
   if (running) {
     let text = t("afk.infoOn", {
@@ -743,21 +831,34 @@ function toast(text, kind, action) {
 function saveSettings() {
   if (state.saveTimer) clearTimeout(state.saveTimer);
   state.saveTimer = setTimeout(async () => {
-    try {
-      await invoke("save_settings", { settings: state.settings });
-    } catch (e) {
-      toast(t("toast.saveFail"), "error");
-    }
-  }, 200);
+    state.saveTimer = null;
+    await flushSettings();
+  }, 150);
 }
 
-async function refresh() {
+async function flushSettings() {
+  if (state.saveTimer) {
+    clearTimeout(state.saveTimer);
+    state.saveTimer = null;
+  }
   try {
-    const [procs, status, afk] = await Promise.all([
-      invoke("list_processes"),
+    await invoke("save_settings", { settings: state.settings });
+  } catch (e) {
+    toast(t("toast.saveFail"), "error");
+  }
+}
+
+async function refresh(force) {
+  if (!force && document.hidden) return;
+  try {
+    const [status, afk] = await Promise.all([
       invoke("get_status"),
       invoke("get_anti_afk_status").catch(() => null)
     ]);
+    let procs = status && Array.isArray(status.processes) ? status.processes : null;
+    if (!procs) {
+      procs = await invoke("list_processes");
+    }
     state.processes = procs || [];
     const on = Boolean(status && (status.active || status.held === 2));
     const method = (status && status.method) || "";
@@ -811,8 +912,15 @@ async function downloadHandle64() {
   renderMethod();
 }
 
+function setToggleBusy(busy) {
+  const btn = $("#toggleBtn");
+  btn.disabled = busy;
+  btn.setAttribute("aria-busy", busy ? "true" : "false");
+}
+
 async function enableMulti() {
   const method = state.settings.method === "handle64" ? "handle64" : "default";
+  setToggleBusy(true);
   try {
     const r = await invoke("enable_multi", {
       method,
@@ -825,7 +933,7 @@ async function enableMulti() {
     let msg = t(r.method === "handle64" ? "toast.enabledH64" : "toast.enabledDefault");
     if (r.killed > 0) msg += " " + t("toast.killedSome", { n: r.killed });
     toast(msg, "success");
-    refresh();
+    refresh(true);
   } catch (e) {
     const raw = String(e);
     let msg;
@@ -834,19 +942,24 @@ async function enableMulti() {
     else if (raw.includes("handle64_untrusted")) msg = t("err.h64Untrusted");
     else msg = t("toast.enableFail", { e: raw });
     toast(msg, "error");
+  } finally {
+    setToggleBusy(false);
   }
 }
 
 async function disableMulti() {
+  setToggleBusy(true);
   try {
     await invoke("disable_multi");
     state.enabled = false;
     state.activeMethod = "";
     renderStatus();
     toast(t("toast.disabled"), "warn");
-    refresh();
+    refresh(true);
   } catch (e) {
     toast(t("toast.enableFail", { e: String(e) }), "error");
+  } finally {
+    setToggleBusy(false);
   }
 }
 
@@ -916,19 +1029,24 @@ async function triggerAntiAfk() {
 }
 
 async function toggleAntiAfk() {
-  if (state.settings.antiAfk) {
-    state.settings.antiAfk = false;
-    renderSwitches();
+  if (state.afkBusy) return;
+  state.afkBusy = true;
+  renderAfk();
+  try {
+    if (state.settings.antiAfk) {
+      state.settings.antiAfk = false;
+      renderSwitches();
+      await stopAntiAfk(false);
+    } else {
+      const ok = await startAntiAfk(false);
+      state.settings.antiAfk = ok;
+      renderSwitches();
+    }
+  } finally {
+    state.afkBusy = false;
     renderAfk();
-    saveSettings();
-    await stopAntiAfk(false);
-  } else {
-    const ok = await startAntiAfk(false);
-    state.settings.antiAfk = ok;
-    renderSwitches();
-    renderAfk();
-    saveSettings();
   }
+  saveSettings();
 }
 
 function setAfkKey(token) {
@@ -938,10 +1056,42 @@ function setAfkKey(token) {
   if (state.antiAfkRunning) startAntiAfk(true);
 }
 
+async function commitAfkNumber(which, rawValue) {
+  const isPress = which === "pressCount";
+  const min = 1;
+  const max = isPress ? 10 : 120;
+  const input = isPress ? $("#afkPressCount") : $("#afkInterval");
+  const fallback = isPress ? state.settings.antiAfkPressCount : state.settings.antiAfkInterval;
+  const raw = parseInt(rawValue, 10);
+  const val = Number.isFinite(raw) ? Math.min(max, Math.max(min, raw)) : fallback;
+  if (isPress) {
+    state.settings.antiAfkPressCount = val;
+  } else {
+    state.settings.antiAfkInterval = val;
+  }
+  // renderAfk() skips the focused input, so force the clamped value here.
+  input.value = String(val);
+  renderAfk();
+  saveSettings();
+  if (state.antiAfkRunning) await startAntiAfk(true);
+}
+
+function adjustAfkNumber(which, delta) {
+  const current = which === "pressCount"
+    ? state.settings.antiAfkPressCount
+    : state.settings.antiAfkInterval;
+  const next = Math.min(
+    which === "pressCount" ? 10 : 120,
+    Math.max(1, Number(current) + delta)
+  );
+  return commitAfkNumber(which, next);
+}
+
 function afkTokenFromKeyEvent(e) {
   const key = e.key;
   if (!key) return null;
   if (key === " ") return "space";
+  if (e.code === "NumpadEnter") return "numpadenter";
   const named = {
     Enter: "enter",
     Tab: "tab",
@@ -1075,6 +1225,8 @@ function setLanguage(lang) {
 function closePopovers() {
   $("#accentPopover").hidden = true;
   $("#langMenu").hidden = true;
+  $("#accentBtn").setAttribute("aria-expanded", "false");
+  $("#langBtn").setAttribute("aria-expanded", "false");
   state.openPopover = null;
 }
 
@@ -1118,7 +1270,9 @@ function escapeHtml(s) {
   return String(s)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 // Markdown ringan untuk changelog release GitHub (input sudah di-escape).
@@ -1149,24 +1303,60 @@ function showUpdateModal(info) {
   const changelog = $("#updateChangelog");
   const html = renderChangelogLight(info.changelog);
   changelog.innerHTML = html || "<p>" + escapeHtml(t("update.changelogEmpty")) + "</p>";
-  $("#updateStatus").hidden = true;
-  $("#updateInstall").disabled = false;
-  $("#updateInstall").textContent = t("update.install");
-  $("#updateLater").disabled = false;
+  const status = $("#updateStatus");
+  status.hidden = true;
+  status.textContent = "";
+  status.classList.remove("busy");
+  const install = $("#updateInstall");
+  const later = $("#updateLater");
+  const close = $("#updateClose");
+  install.disabled = false;
+  install.textContent = t("update.install");
+  later.disabled = false;
+  if (close) close.disabled = false;
+  state.updateReturnFocus = document.activeElement instanceof HTMLElement
+    ? document.activeElement
+    : null;
   $("#updateModal").hidden = false;
+  document.body.classList.add("modal-open");
+  requestAnimationFrame(() => install.focus());
 }
 
 function closeUpdateModal() {
-  $("#updateModal").hidden = true;
+  if (state.updateBusy) return;
+  const modal = $("#updateModal");
+  if (modal.hidden) return;
+  modal.hidden = true;
+  document.body.classList.remove("modal-open");
+  const prev = state.updateReturnFocus;
+  state.updateReturnFocus = null;
+  if (prev && prev.isConnected && typeof prev.focus === "function") {
+    prev.focus();
+  }
 }
 
 async function checkUpdate(manual) {
+  if (state.updateChecking) return;
+  state.updateChecking = true;
+  const btn = $("#checkUpdateBtn");
+  if (btn) {
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    btn.textContent = t("update.checking");
+  }
   let info;
   try {
     info = await invoke("check_update");
   } catch (e) {
     if (manual) toast(t("toast.updateFail", { e: String(e) }), "error");
     return;
+  } finally {
+    state.updateChecking = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+      btn.textContent = t("update.check");
+    }
   }
   state.update = info;
   if (!info || !info.available) {
@@ -1182,13 +1372,17 @@ async function checkUpdate(manual) {
 
 async function doUpdate() {
   const info = state.update;
-  if (!info || !info.downloadUrl) return;
+  if (!info || !info.downloadUrl || state.updateBusy) return;
   const status = $("#updateStatus");
   const install = $("#updateInstall");
   const later = $("#updateLater");
+  const close = $("#updateClose");
+  state.updateBusy = true;
   install.disabled = true;
   later.disabled = true;
+  if (close) close.disabled = true;
   status.hidden = false;
+  status.classList.add("busy");
   status.textContent = t("update.downloading");
   try {
     await invoke("download_update", { url: info.downloadUrl });
@@ -1196,9 +1390,13 @@ async function doUpdate() {
     await invoke("install_update");
     // Aplikasi ditutup; installer mengambil alih.
   } catch (e) {
+    state.updateBusy = false;
     status.hidden = true;
+    status.textContent = "";
+    status.classList.remove("busy");
     install.disabled = false;
     later.disabled = false;
+    if (close) close.disabled = false;
     toast(t("toast.downloadFail", { e: String(e) }), "error");
   }
 }
@@ -1233,7 +1431,10 @@ function bindEvents() {
     }
   });
   $("#minBtn").addEventListener("click", () => windowAction("minimize"));
-  $("#closeBtn").addEventListener("click", () => windowAction("close"));
+  $("#closeBtn").addEventListener("click", async () => {
+    await flushSettings();
+    windowAction("close");
+  });
   $("#pinBtn").addEventListener("click", async () => {
     state.settings.alwaysOnTop = !state.settings.alwaysOnTop;
     renderSwitches();
@@ -1244,7 +1445,7 @@ function bindEvents() {
   // Beranda
   $("#toggleBtn").addEventListener("click", toggleMulti);
   $("#openBtn").addEventListener("click", () => openUrl("https://www.roblox.com/discover"));
-  $("#refreshBtn").addEventListener("click", refresh);
+  $("#refreshBtn").addEventListener("click", () => refresh(true));
   $("#killBtn").addEventListener("click", killAllProcesses);
 
   // Pengaturan
@@ -1258,7 +1459,10 @@ function bindEvents() {
     e.stopPropagation();
     const open = accentPop.hidden;
     closePopovers();
-    if (open) placePopover(accentPop, accentBtn);
+    if (open) {
+      placePopover(accentPop, accentBtn);
+      accentBtn.setAttribute("aria-expanded", "true");
+    }
   });
   accentPop.addEventListener("click", (e) => e.stopPropagation());
 
@@ -1274,22 +1478,31 @@ function bindEvents() {
     e.stopPropagation();
     const open = langMenu.hidden;
     closePopovers();
-    if (open) placePopover(langMenu, langBtn);
+    if (open) {
+      placePopover(langMenu, langBtn);
+      langBtn.setAttribute("aria-expanded", "true");
+    }
   });
   langMenu.addEventListener("click", (e) => e.stopPropagation());
   $$("#langMenu button").forEach((b) => {
     b.addEventListener("click", () => {
       setLanguage(b.dataset.lang);
-      langMenu.hidden = true;
+      closePopovers();
     });
   });
 
   document.addEventListener("click", closePopovers);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      closePopovers();
-      resetConfirmKill();
+    if (e.key !== "Escape") return;
+    const modal = $("#updateModal");
+    if (modal && !modal.hidden) {
+      e.preventDefault();
+      closeUpdateModal();
+      return;
     }
+    if (state.afkRecording) return;
+    closePopovers();
+    resetConfirmKill();
   });
   $$(".view-body").forEach((el) =>
     el.addEventListener("scroll", closePopovers, { passive: true })
@@ -1347,14 +1560,15 @@ function bindEvents() {
   afkKeyBtn.addEventListener("contextmenu", (e) => {
     e.preventDefault();
   });
-  afkKeyBtn.addEventListener(
+  document.addEventListener(
     "wheel",
     (e) => {
       if (!state.afkRecording) return;
       e.preventDefault();
+      e.stopPropagation();
       finishAfkRecording(e.deltaY < 0 ? "scroll_up" : "scroll_down");
     },
-    { passive: false }
+    { passive: false, capture: true }
   );
   document.addEventListener(
     "keydown",
@@ -1362,10 +1576,6 @@ function bindEvents() {
       if (!state.afkRecording) return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.key === "Escape") {
-        cancelAfkRecording();
-        return;
-      }
       const token = afkTokenFromKeyEvent(e);
       if (token) finishAfkRecording(token);
     },
@@ -1381,30 +1591,18 @@ function bindEvents() {
       }
       e.preventDefault();
       e.stopPropagation();
-      const map = { 0: "lmb", 1: "mmb", 2: "rmb" };
+      const map = { 0: "lmb", 1: "mmb", 2: "rmb", 3: "mback", 4: "mfwd" };
       if (map[e.button]) finishAfkRecording(map[e.button]);
     },
     true
   );
   $("#afkTriggerBtn").addEventListener("click", triggerAntiAfk);
-  $("#afkPressCount").addEventListener("change", (e) => {
-    const raw = parseInt(e.target.value, 10);
-    const val = Number.isFinite(raw) ? Math.min(10, Math.max(1, raw)) : state.settings.antiAfkPressCount;
-    state.settings.antiAfkPressCount = val;
-    e.target.value = String(val);
-    renderAfk();
-    saveSettings();
-    if (state.antiAfkRunning) startAntiAfk(true);
-  });
-  $("#afkInterval").addEventListener("change", (e) => {
-    const raw = parseInt(e.target.value, 10);
-    const val = Number.isFinite(raw) ? Math.min(120, Math.max(1, raw)) : state.settings.antiAfkInterval;
-    state.settings.antiAfkInterval = val;
-    e.target.value = String(val);
-    renderAfk();
-    saveSettings();
-    if (state.antiAfkRunning) startAntiAfk(true);
-  });
+  $("#afkPressCount").addEventListener("change", (e) => commitAfkNumber("pressCount", e.target.value));
+  $("#afkInterval").addEventListener("change", (e) => commitAfkNumber("interval", e.target.value));
+  $("#afkPressDown").addEventListener("click", () => adjustAfkNumber("pressCount", -1));
+  $("#afkPressUp").addEventListener("click", () => adjustAfkNumber("pressCount", 1));
+  $("#afkIntervalDown").addEventListener("click", () => adjustAfkNumber("interval", -1));
+  $("#afkIntervalUp").addEventListener("click", () => adjustAfkNumber("interval", 1));
 
   // Tautan di halaman Tentang
   $$("[data-url]").forEach((b) => {
@@ -1415,6 +1613,26 @@ function bindEvents() {
   $("#checkUpdateBtn").addEventListener("click", () => checkUpdate(true));
   $("#updateInstall").addEventListener("click", doUpdate);
   $("#updateLater").addEventListener("click", closeUpdateModal);
+  $("#updateClose").addEventListener("click", closeUpdateModal);
+  $("#updateModal").addEventListener("mousedown", (e) => {
+    if (e.target === $("#updateModal")) closeUpdateModal();
+  });
+  $("#updateModal").addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    const focusables = $$(
+      '#updateModal button:not([disabled]), #updateModal [href], #updateModal input:not([disabled]), #updateModal [tabindex]:not([tabindex="-1"])'
+    );
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1505,8 +1723,12 @@ async function init() {
     setAlwaysOnTop(true);
   }
 
-  await refresh();
-  setInterval(refresh, 2000);
+  await refresh(true);
+  setInterval(() => refresh(false), 2000);
+  window.addEventListener("focus", () => refresh(true));
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refresh(true);
+  });
 
   // Cek pembaruan otomatis (diam-diam; popup hanya muncul kalau ada versi baru)
   setTimeout(() => checkUpdate(false), 2500);
@@ -1516,7 +1738,13 @@ async function init() {
   }
 
   if (state.settings.antiAfk && !state.antiAfkRunning) {
-    await startAntiAfk(true);
+    const ok = await startAntiAfk(true);
+    if (!ok) {
+      state.settings.antiAfk = false;
+      renderSwitches();
+      renderAfk();
+      saveSettings();
+    }
   }
 }
 

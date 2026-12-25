@@ -9,12 +9,13 @@
 <body>
 
   <!-- Ikon (gaya lucide, garis 2px) -->
-  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true" focusable="false">
     <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
     <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
     <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
@@ -37,42 +38,45 @@
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
     <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/><path d="M18 8h1"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/><path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/><path d="M7 16h10"/></symbol>
+    <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
   </svg>
 
   <div id="app">
     <!-- ================= Bilah sisi ================= -->
     <aside class="sidebar">
       <div class="side-head">
-        <div class="side-brand" id="sideBrand">
-          <img src="icon.png" class="side-logo" alt="" draggable="false" />
-          <div class="side-meta">
+        <button class="side-brand" id="sideBrand" type="button">
+          <img src="icon.png" class="side-logo" alt="" draggable="false" width="32" height="32" />
+          <span class="side-meta">
             <span class="side-name" title="Roblox Multi Instance">Roblox Multi</span>
-            <div class="side-sub">
+            <span class="side-sub">
               <span id="sideDot" class="dot off"></span>
-              <span id="sideVersion" class="side-version">v2.1.0</span>
-            </div>
-          </div>
-        </div>
-        <button id="collapseBtn" class="icon-btn sm collapse-btn" type="button" data-i18n-title="nav.collapse">
-          <svg class="ic"><use href="#i-chevron-left" /></svg>
+              <span id="sideVersion" class="side-version">v—</span>
+            </span>
+          </span>
+        </button>
+        <button id="collapseBtn" class="icon-btn sm collapse-btn" type="button" data-i18n-title="nav.collapse" data-i18n-aria="nav.collapse" aria-label="Ciutkan bilah sisi">
+          <svg class="ic" aria-hidden="true"><use href="#i-chevron-left" /></svg>
         </button>
       </div>
 
-      <nav class="side-nav">
-        <button class="nav-item active" data-page="home" type="button">
-          <svg class="ic"><use href="#i-power" /></svg>
+      <nav class="side-nav" aria-label="Navigasi utama">
+        <button class="nav-item active" data-page="home" type="button" aria-current="page">
+          <svg class="ic" aria-hidden="true"><use href="#i-power" /></svg>
           <span class="nav-label" data-i18n="nav.home">Beranda</span>
         </button>
         <button class="nav-item" data-page="afk" type="button">
-          <svg class="ic"><use href="#i-clock" /></svg>
+          <svg class="ic" aria-hidden="true"><use href="#i-clock" /></svg>
           <span class="nav-label" data-i18n="nav.afk">Anti AFK</span>
         </button>
         <button class="nav-item" data-page="settings" type="button">
-          <svg class="ic"><use href="#i-settings" /></svg>
+          <svg class="ic" aria-hidden="true"><use href="#i-settings" /></svg>
           <span class="nav-label" data-i18n="nav.settings">Pengaturan</span>
         </button>
         <button class="nav-item" data-page="about" type="button">
-          <svg class="ic"><use href="#i-info" /></svg>
+          <svg class="ic" aria-hidden="true"><use href="#i-info" /></svg>
           <span class="nav-label" data-i18n="nav.about">Tentang</span>
         </button>
       </nav>
@@ -84,16 +88,18 @@
           type="button"
           data-url="https://trakteer.id/valencystudio/tip"
           data-i18n-title="support.tip"
+          data-i18n-aria="support.tip"
+          aria-label="Buka halaman Trakteer untuk support/donasi"
         >
-          <span class="support-coffee"><svg class="ic"><use href="#i-coffee" /></svg></span>
+          <span class="support-coffee" aria-hidden="true"><svg class="ic"><use href="#i-coffee" /></svg></span>
           <span class="support-text">
             <span class="support-title" data-i18n="support.title">Dukung Kami</span>
             <span class="support-sub" data-i18n="support.sub">via Trakteer</span>
           </span>
-          <svg class="ic support-arrow"><use href="#i-arrow" /></svg>
+          <svg class="ic support-arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
         </button>
         <div class="side-status">
-          <svg class="ic"><use href="#i-power" /></svg>
+          <svg class="ic" aria-hidden="true"><use href="#i-power" /></svg>
           <div class="side-bottom-text">
             <span class="side-bottom-title" data-i18n="side.title">Multi-Instance</span>
             <span id="sideHeld" class="side-bottom-sub">0 instance</span>
@@ -106,19 +112,19 @@
     <div class="main-col">
       <header class="titlebar" id="titlebar">
         <div class="tb-context">
-          <svg class="ic"><use id="tbIcon" href="#i-power" /></svg>
+          <svg class="ic" aria-hidden="true"><use id="tbIcon" href="#i-power" /></svg>
           <span id="tbLabel" data-i18n="nav.home">Beranda</span>
         </div>
         <div class="tb-actions">
-          <div class="tb-sep"></div>
-          <button id="minBtn" class="icon-btn" type="button" data-i18n-title="tb.minimize">
-            <svg class="ic"><use href="#i-minus" /></svg>
+          <div class="tb-sep" aria-hidden="true"></div>
+          <button id="minBtn" class="icon-btn" type="button" data-i18n-title="tb.minimize" data-i18n-aria="tb.minimize" aria-label="Perkecil">
+            <svg class="ic" aria-hidden="true"><use href="#i-minus" /></svg>
           </button>
-          <button id="pinBtn" class="icon-btn" type="button" data-i18n-title="tb.pin">
-            <svg class="ic"><use href="#i-pin" /></svg>
+          <button id="pinBtn" class="icon-btn" type="button" data-i18n-title="tb.pin" data-i18n-aria="tb.pin" aria-label="Sematkan jendela" aria-pressed="false">
+            <svg class="ic" aria-hidden="true"><use href="#i-pin" /></svg>
           </button>
-          <button id="closeBtn" class="icon-btn close" type="button" data-i18n-title="tb.close">
-            <svg class="ic"><use href="#i-x" /></svg>
+          <button id="closeBtn" class="icon-btn close" type="button" data-i18n-title="tb.close" data-i18n-aria="tb.close" aria-label="Tutup">
+            <svg class="ic" aria-hidden="true"><use href="#i-x" /></svg>
           </button>
         </div>
       </header>
@@ -132,17 +138,17 @@
           </header>
           <div class="view-body">
             <div class="view-inner">
-              <div class="card">
+              <div class="card power-card" id="powerCard">
                 <div class="card-head">
                   <div class="card-head-main">
                     <div class="card-title">
-                      <svg class="ic"><use href="#i-power" /></svg>
+                      <svg class="ic" aria-hidden="true"><use href="#i-power" /></svg>
                       <span data-i18n="home.powerTitle">Multi-Instance</span>
                     </div>
                     <p class="card-desc" data-i18n="home.powerDesc">Pegang penanda singleton Roblox atau tutup handle singleton tiap proses supaya kamu bisa membuka beberapa jendela game sekaligus.</p>
                   </div>
                   <span id="statusPill" class="badge off">
-                    <i></i>
+                    <i aria-hidden="true"></i>
                     <span id="statusText" data-i18n="status.off">Nonaktif</span>
                   </span>
                 </div>
@@ -152,22 +158,22 @@
                       <div class="row-title" data-i18n="method.title">Metode</div>
                       <p class="method-desc" id="methodDesc"></p>
                     </div>
-                    <div class="method-options" id="methodSeg" role="radiogroup" data-i18n-aria="method.title">
+                    <div class="method-options" id="methodSeg" role="radiogroup" data-i18n-aria="method.title" aria-label="Metode">
                       <button class="method-opt active" type="button" data-method="default" role="radio" aria-checked="true">
-                        <i class="radio"></i>
+                        <i class="radio" aria-hidden="true"></i>
                         <span>Default</span>
                       </button>
                       <button class="method-opt" type="button" data-method="handle64" role="radio" aria-checked="false">
-                        <i class="radio"></i>
+                        <i class="radio" aria-hidden="true"></i>
                         <span>Handle64</span>
                       </button>
                     </div>
                   </div>
                   <div class="method-h64" id="h64Box" hidden>
                     <div class="h64-row">
-                      <span class="mono h64-state" id="h64State">[handle64]</span>
+                      <span class="mono h64-state" id="h64State" role="status">[handle64]</span>
                       <button id="h64Download" class="btn outline sm" type="button">
-                        <svg class="ic"><use id="h64Icon" href="#i-download" /></svg>
+                        <svg class="ic" aria-hidden="true"><use id="h64Icon" href="#i-download" /></svg>
                         <span id="h64BtnLabel">Unduh Handle64</span>
                       </button>
                     </div>
@@ -181,11 +187,11 @@
                   </div>
                   <div class="hero-actions">
                     <button id="toggleBtn" class="btn primary" type="button">
-                      <svg class="ic"><use href="#i-power" /></svg>
+                      <svg class="ic" aria-hidden="true"><use href="#i-power" /></svg>
                       <span id="toggleLabel" data-i18n="btn.enable">Aktifkan Multi-Instance</span>
                     </button>
                     <button id="openBtn" class="btn outline" type="button">
-                      <svg class="ic"><use href="#i-external" /></svg>
+                      <svg class="ic" aria-hidden="true"><use href="#i-external" /></svg>
                       <span data-i18n="btn.open">Buka Roblox</span>
                     </button>
                   </div>
@@ -197,20 +203,20 @@
                   <div class="card-head">
                     <div class="card-head-main">
                       <div class="card-title">
-                        <svg class="ic"><use href="#i-activity" /></svg>
+                        <svg class="ic" aria-hidden="true"><use href="#i-activity" /></svg>
                         <span data-i18n="proc.title">Proses Roblox</span>
                         <span id="procCount" class="count-badge">0</span>
                       </div>
                     </div>
                     <button id="refreshBtn" class="btn ghost sm" type="button">
-                      <svg class="ic"><use href="#i-refresh" /></svg>
+                      <svg class="ic" aria-hidden="true"><use href="#i-refresh" /></svg>
                       <span data-i18n="proc.refresh">Segarkan</span>
                     </button>
                   </div>
                   <div id="procList" class="proc-list"></div>
                   <div class="card-foot">
                     <button id="killBtn" class="btn danger sm" type="button">
-                      <svg class="ic"><use href="#i-x" /></svg>
+                      <svg class="ic" aria-hidden="true"><use href="#i-x" /></svg>
                       <span id="killLabel" data-i18n="proc.kill">Tutup Semua Proses</span>
                     </button>
                     <span id="killHint" class="hint" hidden data-i18n="proc.confirm">Klik lagi untuk konfirmasi</span>
@@ -221,28 +227,28 @@
                   <div class="card-head">
                     <div class="card-head-main">
                       <div class="card-title">
-                        <svg class="ic"><use href="#i-book" /></svg>
+                        <svg class="ic" aria-hidden="true"><use href="#i-book" /></svg>
                         <span data-i18n="guide.title">Cara Pakai</span>
                       </div>
                     </div>
                   </div>
                   <div class="steps">
                     <div class="step">
-                      <span class="step-num">1</span>
+                      <span class="step-num" aria-hidden="true">1</span>
                       <div>
                         <strong data-i18n="guide.s1t">Aktifkan multi-instance</strong>
                         <p id="guideS1d" data-i18n="guide.s1d">Klik Aktifkan Multi-Instance. Aplikasi memegang dua penanda singleton Roblox.</p>
                       </div>
                     </div>
                     <div class="step">
-                      <span class="step-num">2</span>
+                      <span class="step-num" aria-hidden="true">2</span>
                       <div>
                         <strong data-i18n="guide.s2t">Buka Roblox</strong>
                         <p data-i18n="guide.s2d">Jalankan Roblox seperti biasa, lalu buka lagi untuk jendela kedua.</p>
                       </div>
                     </div>
                     <div class="step">
-                      <span class="step-num">3</span>
+                      <span class="step-num" aria-hidden="true">3</span>
                       <div>
                         <strong data-i18n="guide.s3t">Biarkan tetap terbuka</strong>
                         <p data-i18n="guide.s3d">Jangan tutup aplikasi ini selama kamu bermain.</p>
@@ -267,13 +273,13 @@
                 <div class="card-head">
                   <div class="card-head-main">
                     <div class="card-title">
-                      <svg class="ic"><use href="#i-clock" /></svg>
+                      <svg class="ic" aria-hidden="true"><use href="#i-clock" /></svg>
                       <span data-i18n="afk.title">Anti AFK</span>
                     </div>
                     <p class="card-desc" data-i18n="afk.desc">Kirim tekanan tombol berkala ke semua jendela Roblox supaya tidak di-kick karena AFK.</p>
                   </div>
                   <span id="afkPill" class="badge off">
-                    <i></i>
+                    <i aria-hidden="true"></i>
                     <span id="afkStatusText" data-i18n="status.off">Nonaktif</span>
                   </span>
                 </div>
@@ -283,7 +289,7 @@
                       <div class="row-title" data-i18n="afk.enable">Aktifkan Anti AFK</div>
                       <p class="row-desc" data-i18n="afk.enableDesc">Saat aktif, input dikirim ke tiap jendela Roblox sesuai interval.</p>
                     </div>
-                    <button id="afkSwitch" class="switch" data-setting="antiAfk" role="switch" type="button"></button>
+                    <button id="afkSwitch" class="switch" data-setting="antiAfk" data-i18n-aria="afk.enable" aria-label="Aktifkan Anti AFK" role="switch" type="button" aria-checked="false"></button>
                   </div>
                   <div class="row">
                     <div class="row-text">
@@ -291,8 +297,8 @@
                       <p class="row-desc" data-i18n="afk.keyDesc">Tombol yang ditekan saat Anti AFK berjalan. Klik lalu tekan tombol pilihanmu.</p>
                     </div>
                     <div class="afk-control">
-                      <span id="afkKeyHint" class="afk-info" hidden data-i18n="afk.keyHint">Tekan tombol apa saja…</span>
-                      <button id="afkKeyBtn" class="key-btn mono" type="button">W</button>
+                      <span id="afkKeyHint" class="afk-info recording-hint" hidden data-i18n="afk.keyHint">Tekan tombol atau klik mouse apa saja… (klik di luar untuk batal)</span>
+                      <button id="afkKeyBtn" class="key-btn mono" type="button" data-i18n-aria="afk.key" aria-label="Tombol aksi">W</button>
                     </div>
                   </div>
                   <div class="row">
@@ -301,7 +307,15 @@
                       <p class="row-desc" data-i18n="afk.pressCountDesc">Berapa kali tombol ditekan per jendela setiap interval.</p>
                     </div>
                     <div class="afk-control">
-                      <input id="afkPressCount" class="num-input" type="number" min="1" max="10" step="1" value="1" />
+                      <div class="stepper">
+                        <button id="afkPressDown" class="step-btn" type="button" data-i18n-aria="common.decrease" aria-label="Kurangi">
+                          <svg class="ic" aria-hidden="true"><use href="#i-minus" /></svg>
+                        </button>
+                        <input id="afkPressCount" class="num-input" type="number" min="1" max="10" step="1" value="1" data-i18n-aria="afk.pressCount" aria-label="Jumlah tekan" />
+                        <button id="afkPressUp" class="step-btn" type="button" data-i18n-aria="common.increase" aria-label="Tambah">
+                          <svg class="ic" aria-hidden="true"><use href="#i-plus" /></svg>
+                        </button>
+                      </div>
                     </div>
                   </div>
                   <div class="row">
@@ -310,17 +324,29 @@
                       <p class="row-desc" data-i18n="afk.intervalDesc">Jeda antar aksi Anti AFK, dalam menit.</p>
                     </div>
                     <div class="afk-control">
-                      <input id="afkInterval" class="num-input" type="number" min="1" max="120" step="1" value="10" />
+                      <div class="stepper">
+                        <button id="afkIntervalDown" class="step-btn" type="button" data-i18n-aria="common.decrease" aria-label="Kurangi">
+                          <svg class="ic" aria-hidden="true"><use href="#i-minus" /></svg>
+                        </button>
+                        <input id="afkInterval" class="num-input" type="number" min="1" max="120" step="1" value="10" data-i18n-aria="afk.interval" aria-label="Interval" />
+                        <button id="afkIntervalUp" class="step-btn" type="button" data-i18n-aria="common.increase" aria-label="Tambah">
+                          <svg class="ic" aria-hidden="true"><use href="#i-plus" /></svg>
+                        </button>
+                      </div>
                       <span id="afkIntervalUnit" class="num-unit" data-i18n="afk.intervalUnit">menit</span>
                     </div>
+                  </div>
+                  <div class="afk-note">
+                    <svg class="ic" aria-hidden="true"><use href="#i-keyboard" /></svg>
+                    <span data-i18n="afk.supported">Didukung: tombol keyboard, F1–F12, tombol mouse, dan scroll.</span>
                   </div>
                 </div>
                 <div class="card-foot">
                   <button id="afkTriggerBtn" class="btn outline sm" type="button">
-                    <svg class="ic"><use href="#i-zap" /></svg>
+                    <svg class="ic" aria-hidden="true"><use href="#i-zap" /></svg>
                     <span data-i18n="afk.trigger">Trigger Sekarang</span>
                   </button>
-                  <span id="afkInfo" class="afk-info"></span>
+                  <span id="afkInfo" class="afk-info" role="status"></span>
                 </div>
               </div>
             </div>
@@ -339,7 +365,7 @@
                 <div class="card-head">
                   <div class="card-head-main">
                     <div class="card-title">
-                      <svg class="ic"><use href="#i-palette" /></svg>
+                      <svg class="ic" aria-hidden="true"><use href="#i-palette" /></svg>
                       <span data-i18n="settings.appearance">Tampilan</span>
                     </div>
                     <p class="card-desc" data-i18n="settings.appearanceDesc">Sesuaikan tema warna, warna aksen, dan bahasa tampilan.</p>
@@ -352,12 +378,12 @@
                       <p class="row-desc" data-i18n="settings.themeDesc">Pilih tampilan terang atau gelap.</p>
                     </div>
                     <div class="segmented" id="modeSeg">
-                      <button type="button" data-mode="light">
-                        <svg class="ic"><use href="#i-sun" /></svg>
+                      <button type="button" data-mode="light" aria-pressed="false">
+                        <svg class="ic" aria-hidden="true"><use href="#i-sun" /></svg>
                         <span data-i18n="settings.themeLight">Terang</span>
                       </button>
-                      <button type="button" data-mode="dark">
-                        <svg class="ic"><use href="#i-moon" /></svg>
+                      <button type="button" data-mode="dark" aria-pressed="true">
+                        <svg class="ic" aria-hidden="true"><use href="#i-moon" /></svg>
                         <span data-i18n="settings.themeDark">Gelap</span>
                       </button>
                     </div>
@@ -370,7 +396,7 @@
                     </div>
                     <div class="accent-control">
                       <span id="accentHex" class="mono hex-label">#10B981</span>
-                      <button id="accentBtn" class="swatch-btn" type="button" data-i18n-title="settings.accent" aria-haspopup="dialog"></button>
+                      <button id="accentBtn" class="swatch-btn" type="button" data-i18n-title="settings.accent" data-i18n-aria="settings.accent" aria-label="Warna Aksen" aria-haspopup="dialog" aria-expanded="false" aria-controls="accentPopover"></button>
                     </div>
                   </div>
 
@@ -380,9 +406,9 @@
                       <p class="row-desc" data-i18n="settings.languageDesc">Bahasa yang dipakai di seluruh aplikasi.</p>
                     </div>
                     <div class="select-wrap">
-                      <button id="langBtn" class="select-btn" type="button" aria-haspopup="listbox">
+                      <button id="langBtn" class="select-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="langMenu">
                         <span id="langValue">Bahasa Indonesia</span>
-                        <svg class="ic"><use href="#i-chevron-down" /></svg>
+                        <svg class="ic" aria-hidden="true"><use href="#i-chevron-down" /></svg>
                       </button>
                     </div>
                   </div>
@@ -393,7 +419,7 @@
                 <div class="card-head">
                   <div class="card-head-main">
                     <div class="card-title">
-                      <svg class="ic"><use href="#i-sliders" /></svg>
+                      <svg class="ic" aria-hidden="true"><use href="#i-sliders" /></svg>
                       <span data-i18n="settings.behavior">Perilaku</span>
                     </div>
                     <p class="card-desc" data-i18n="settings.behaviorDesc">Atur cara aplikasi bekerja dengan Roblox.</p>
@@ -405,28 +431,28 @@
                       <div class="row-title" data-i18n="opt.auto">Aktifkan otomatis saat aplikasi dibuka</div>
                       <p class="row-desc" data-i18n="opt.autoDesc">Aplikasi langsung memegang penanda singleton saat mulai.</p>
                     </div>
-                    <button class="switch" data-setting="autoEnable" role="switch" type="button"></button>
+                    <button class="switch" data-setting="autoEnable" data-i18n-aria="opt.auto" aria-label="Aktifkan otomatis saat aplikasi dibuka" role="switch" type="button" aria-checked="false"></button>
                   </div>
                   <div class="row">
                     <div class="row-text">
                       <div class="row-title" data-i18n="opt.kill">Tutup proses Roblox saat mengaktifkan</div>
                       <p class="row-desc" data-i18n="opt.killDesc">Mulai bersih dulu, sama seperti aplikasi aslinya.</p>
                     </div>
-                    <button class="switch" data-setting="killOnEnable" role="switch" type="button"></button>
+                    <button class="switch" data-setting="killOnEnable" data-i18n-aria="opt.kill" aria-label="Tutup proses Roblox saat mengaktifkan" role="switch" type="button" aria-checked="false"></button>
                   </div>
                   <div class="row">
                     <div class="row-text">
                       <div class="row-title" data-i18n="opt.confirm">Minta konfirmasi sebelum menutup proses</div>
                       <p class="row-desc" data-i18n="opt.confirmDesc">Tombol tutup butuh klik kedua untuk konfirmasi.</p>
                     </div>
-                    <button class="switch" data-setting="confirmKill" role="switch" type="button"></button>
+                    <button class="switch" data-setting="confirmKill" data-i18n-aria="opt.confirm" aria-label="Minta konfirmasi sebelum menutup proses" role="switch" type="button" aria-checked="false"></button>
                   </div>
                   <div class="row">
                     <div class="row-text">
                       <div class="row-title" data-i18n="opt.top">Selalu di atas jendela lain</div>
                       <p class="row-desc" data-i18n="opt.topDesc">Jaga jendela ini tetap terlihat di atas jendela lain.</p>
                     </div>
-                    <button class="switch" data-setting="alwaysOnTop" role="switch" type="button"></button>
+                    <button class="switch" data-setting="alwaysOnTop" data-i18n-aria="opt.top" aria-label="Selalu di atas jendela lain" role="switch" type="button" aria-checked="false"></button>
                   </div>
                 </div>
               </div>
@@ -443,10 +469,10 @@
           <div class="view-body">
             <div class="view-inner about">
               <section class="card about-hero">
-                <img src="icon.png" class="about-icon" alt="" draggable="false" />
+                <img src="icon.png" class="about-icon" alt="" draggable="false" width="64" height="64" />
                 <div class="about-hero-main">
                   <h2>Roblox Multi Instance</h2>
-                  <p class="about-blurb" data-i18n="about.blurb">Alat desktop kecil untuk membuka beberapa jendela Roblox di satu komputer. Aplikasi memegang penanda singleton Roblox, jadi kamu bisa membuka lebih dari satu jendela game tanpa mengubah file apa pun.</p>
+                  <p class="about-blurb" data-i18n="about.blurb">Alat desktop kecil untuk membuka beberapa jendela Roblox di satu komputer. Ada dua metode: Default memegang penanda singleton Roblox, dan Handle64 menutup handle singleton tiap proses. Tidak ada file game yang diubah.</p>
                   <div class="about-chips">
                     <span id="aboutVersionChip" class="chip mono">v—</span>
                     <span class="chip" data-i18n="about.licenseChip">Gratis</span>
@@ -458,19 +484,19 @@
                 <h3 class="section-title" data-i18n="about.highlights">Sorotan</h3>
                 <ul class="highlights">
                   <li>
-                    <svg class="ic"><use href="#i-sparkles" /></svg>
-                    <span data-i18n="about.h1">Dua penanda singleton Roblox dipegang otomatis, jadi beberapa jendela game bisa terbuka bersamaan.</span>
+                    <svg class="ic" aria-hidden="true"><use href="#i-sparkles" /></svg>
+                    <span data-i18n="about.h1">Dua metode multi-instance: Default (mutex) dan Handle64 (Sysinternals), jadi beberapa jendela game bisa terbuka bersamaan.</span>
                   </li>
                   <li>
-                    <svg class="ic"><use href="#i-zap" /></svg>
-                    <span data-i18n="about.h2">Satu klik untuk mengaktifkan, menutup proses Roblox dengan rapi, dan membuka Roblox.</span>
+                    <svg class="ic" aria-hidden="true"><use href="#i-zap" /></svg>
+                    <span data-i18n="about.h2">Satu klik untuk mengaktifkan, menutup proses Roblox dengan rapi, dan membuka halaman Roblox.</span>
                   </li>
                   <li>
-                    <svg class="ic"><use href="#i-shield" /></svg>
+                    <svg class="ic" aria-hidden="true"><use href="#i-shield" /></svg>
                     <span data-i18n="about.h3">Hanya mengurus Roblox Player. Roblox Studio dan data game tidak disentuh.</span>
                   </li>
                   <li>
-                    <svg class="ic"><use href="#i-heart" /></svg>
+                    <svg class="ic" aria-hidden="true"><use href="#i-heart" /></svg>
                     <span data-i18n="about.h4">Gratis digunakan, tanpa akun, dan tanpa telemetri yang tidak kamu minta.</span>
                   </li>
                 </ul>
@@ -503,7 +529,7 @@
                   <div class="card-head">
                     <div class="card-head-main">
                       <div class="card-title">
-                        <svg class="ic"><use href="#i-download" /></svg>
+                        <svg class="ic" aria-hidden="true"><use href="#i-download" /></svg>
                         <span data-i18n="update.section">Pembaruan</span>
                       </div>
                     </div>
@@ -521,15 +547,15 @@
               </section>
 
               <section class="about-section">
-                <button class="support-card" type="button" data-url="https://trakteer.id/valencystudio/tip" data-i18n-title="support.tip">
-                  <span class="support-card-icon"><svg class="ic"><use href="#i-coffee" /></svg></span>
+                <button class="support-card" type="button" data-url="https://trakteer.id/valencystudio/tip" data-i18n-title="support.tip" data-i18n-aria="support.tip" aria-label="Buka halaman Trakteer untuk support/donasi">
+                  <span class="support-card-icon" aria-hidden="true"><svg class="ic"><use href="#i-coffee" /></svg></span>
                   <span class="support-card-text">
                     <span class="support-card-title" data-i18n="support.aboutTitle">Dukung pengembangan aplikasi</span>
                     <span class="support-card-desc" data-i18n="support.aboutDesc">Aplikasi ini gratis dan tanpa telemetri. Jika bermanfaat, dukung lewat Trakteer — bantuan kecilmu sangat berarti bagi proyek ini.</span>
                   </span>
                   <span class="support-card-cta">
                     <span data-i18n="support.cta">Dukung via Trakteer</span>
-                    <svg class="ic"><use href="#i-arrow" /></svg>
+                    <svg class="ic" aria-hidden="true"><use href="#i-arrow" /></svg>
                   </span>
                 </button>
               </section>
@@ -539,22 +565,22 @@
                 <ul class="links">
                   <li>
                     <button class="link-row" type="button" data-url="https://www.roblox.com/discover">
-                      <svg class="ic"><use href="#i-globe" /></svg>
+                      <svg class="ic" aria-hidden="true"><use href="#i-globe" /></svg>
                       <span class="link-text">
                         <span class="link-label" data-i18n="about.linkRoblox">Roblox</span>
                         <span class="link-hint" data-i18n="about.linkRobloxHint">Buka halaman jelajah Roblox untuk mencari game.</span>
                       </span>
-                      <svg class="ic arrow"><use href="#i-arrow" /></svg>
+                      <svg class="ic arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
                     </button>
                   </li>
                   <li>
                     <button class="link-row" type="button" data-url="https://wearedevs.net">
-                      <svg class="ic"><use href="#i-heart" /></svg>
+                      <svg class="ic" aria-hidden="true"><use href="#i-heart" /></svg>
                       <span class="link-text">
                         <span class="link-label" data-i18n="about.linkWeb">Sumber ide awal</span>
                         <span class="link-hint" data-i18n="about.linkWebHint">Situs wearedevs.net, tempat aplikasi Multiple ROBLOX berasal.</span>
                       </span>
-                      <svg class="ic arrow"><use href="#i-arrow" /></svg>
+                      <svg class="ic arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
                     </button>
                   </li>
                 </ul>
@@ -568,30 +594,33 @@
     </div>
   </div>
 
-  <div id="toast" class="toast" role="status">
-    <span class="toast-dot"></span>
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true">
+    <span class="toast-dot" aria-hidden="true"></span>
     <span id="toastText"></span>
     <button id="toastAction" class="toast-action" type="button" hidden></button>
   </div>
 
   <!-- Popup update -->
   <div id="updateModal" class="update-overlay" hidden>
-    <div class="update-card" role="dialog" aria-modal="true">
+    <div class="update-card" role="dialog" aria-modal="true" aria-labelledby="updateTitle" aria-describedby="updateDesc" tabindex="-1">
       <div class="update-head">
-        <span class="update-badge"><svg class="ic"><use href="#i-sparkles" /></svg></span>
+        <span class="update-badge" aria-hidden="true"><svg class="ic"><use href="#i-sparkles" /></svg></span>
         <div class="update-head-text">
-          <h2 data-i18n="update.title">Update tersedia</h2>
+          <h2 id="updateTitle" data-i18n="update.title">Update tersedia</h2>
           <p class="update-versions mono">
             <span id="updateCurrent">v—</span>
-            <span class="update-arrow">→</span>
+            <span class="update-arrow" aria-hidden="true">→</span>
             <span id="updateLatest">v—</span>
           </p>
         </div>
+        <button id="updateClose" class="icon-btn sm update-close" type="button" data-i18n-title="tb.close" data-i18n-aria="tb.close" aria-label="Tutup">
+          <svg class="ic" aria-hidden="true"><use href="#i-x" /></svg>
+        </button>
       </div>
-      <p class="update-desc" data-i18n="update.desc">Versi baru tersedia. Baca catatan perubahan di bawah, lalu perbarui langsung dari aplikasi.</p>
+      <p id="updateDesc" class="update-desc" data-i18n="update.desc">Versi baru tersedia. Baca catatan perubahan di bawah, lalu perbarui langsung dari aplikasi.</p>
       <div class="update-changelog-label" data-i18n="update.changelog">Catatan perubahan</div>
       <div id="updateChangelog" class="update-changelog"></div>
-      <p id="updateStatus" class="update-status" hidden></p>
+      <p id="updateStatus" class="update-status" role="status" aria-live="polite" hidden></p>
       <div class="update-actions">
         <button id="updateLater" class="btn ghost" type="button" data-i18n="update.later">Nanti</button>
         <button id="updateInstall" class="btn primary" type="button" data-i18n="update.install">Perbarui Sekarang</button>
@@ -600,23 +629,23 @@
   </div>
 
   <!-- Popover melayang (di luar kartu supaya tidak terpotong) -->
-  <div id="accentPopover" class="popover accent-pop" role="dialog" hidden>
-    <input id="accentPicker" class="color-big" type="color" value="#10b981" aria-label="Warna aksen" />
+  <div id="accentPopover" class="popover accent-pop" role="dialog" data-i18n-aria="settings.accent" aria-label="Warna Aksen" hidden>
+    <input id="accentPicker" class="color-big" type="color" value="#10b981" data-i18n-aria="settings.accent" aria-label="Warna Aksen" />
     <div class="popover-row">
       <span class="mono hex-mini" data-i18n="common.hex">HEX</span>
-      <input id="accentInput" class="hex-input mono" maxlength="7" spellcheck="false" />
+      <input id="accentInput" class="hex-input mono" maxlength="7" spellcheck="false" data-i18n-aria="settings.accent" aria-label="Warna Aksen" />
     </div>
     <div id="accentPresets" class="presets"></div>
   </div>
 
   <div id="langMenu" class="popover menu" role="listbox" hidden>
-    <button type="button" data-lang="id">
+    <button type="button" data-lang="id" role="option" aria-selected="true">
       <span>Bahasa Indonesia</span>
-      <svg class="ic check"><use href="#i-check" /></svg>
+      <svg class="ic check" aria-hidden="true"><use href="#i-check" /></svg>
     </button>
-    <button type="button" data-lang="en">
+    <button type="button" data-lang="en" role="option" aria-selected="false">
       <span>English</span>
-      <svg class="ic check"><use href="#i-check" /></svg>
+      <svg class="ic check" aria-hidden="true"><use href="#i-check" /></svg>
     </button>
   </div>
 

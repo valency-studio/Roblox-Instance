@@ -94,7 +94,7 @@ Semua kontribusi diterima — kode, dokumentasi, terjemahan, atau laporan bug.
    ```
 2. **Ubah kode** — backend sengaja satu file ([`src-tauri/src/lib.rs`](src-tauri/src/lib.rs)); frontend tanpa bundler ([`ui/`](ui/)). Wajib baca [AGENTS.md](AGENTS.md) (konvensi) dan [ARCHITECTURE.md](ARCHITECTURE.md).
 3. **Teks UI wajib dua bahasa** — tambahkan string ke `I18N` (`id` **dan** `en`) di [`ui/app.js`](ui/app.js).
-4. **Tes** dengan `npm run dev`; pastikan `cargo check` lolos.
+4. **Tes** dengan `npm run dev`; pastikan `cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`, dan `cargo check` lolos.
 5. **Commit** dengan pesan yang jelas (changelog rilis dibuat dari commit ini), lalu kirim **Pull Request** ke `main`.
 
 > ⚠️ Jangan naikkan versi aplikasi sembarangan di PR — versi = pemicu rilis otomatis. Jangan longgarkan allowlist `open_url`/`download_update`.
@@ -103,6 +103,7 @@ Semua kontribusi diterima — kode, dokumentasi, terjemahan, atau laporan bug.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — arsitektur lengkap (modul Rust, IPC, alur metode & update, CI)
 - [AGENTS.md](AGENTS.md) — panduan untuk developer & agen coding
+- [CHANGELOG.md](CHANGELOG.md) — ringkasan perubahan
 - [Situs Web](https://valency-studio.github.io/Roblox-Instance/) — landing page
 
 ## Lisensi

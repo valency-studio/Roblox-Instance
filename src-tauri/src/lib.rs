@@ -1,8 +1,137 @@
 use std::path::PathBuf;
 use std::sync::Mutex as StdMutex;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use tauri::{Manager, State, WebviewWindow};
+
+// ---------------------------------------------------------------------------
+// App data directory, logging, and shared constants
+// ---------------------------------------------------------------------------
+
+const APP_DIR_NAME: &str = "Roblox-Multi";
+const LOG_FILE_NAME: &str = "app.log";
+const LOG_MAX_BYTES: u64 = 512 * 1024;
+const APP_EXE_NAME: &str = "Roblox Multi Instance.exe";
+
+fn app_data_dir() -> PathBuf {
+    let base = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    base.join(APP_DIR_NAME)
+}
+
+fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Append a line to `%APPDATA%\Roblox-Multi\app.log`, rotating at 512 KiB.
+/// Logging must never affect app behavior, so every failure is ignored.
+fn log_event(message: &str) {
+    let dir = app_data_dir();
+    let path = dir.join(LOG_FILE_NAME);
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    if std::fs::metadata(&path)
+        .map(|m| m.len() > LOG_MAX_BYTES)
+        .unwrap_or(false)
+    {
+        let old = dir.join(format!("{LOG_FILE_NAME}.old"));
+        let _ = std::fs::remove_file(&old);
+        let _ = std::fs::rename(&path, &old);
+    }
+    let clean = message.replace(['\r', '\n'], " ");
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
+        use std::io::Write;
+        let _ = writeln!(file, "[{}] {}", unix_now(), clean);
+    }
+}
+
+/// GitHub replaces spaces in release asset names with dots, so the portable
+/// executable may arrive as either spelling.
+fn is_portable_exe_name(name: &str) -> bool {
+    let n = name.trim().to_ascii_lowercase();
+    let spaced = APP_EXE_NAME.to_ascii_lowercase();
+    n == spaced || n == spaced.replace(' ', ".")
+}
+
+fn percent_decode(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok();
+            if let Some(v) = hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// File name of a URL path, ignoring query/fragment and percent-encoding.
+fn url_file_name(url: &str) -> String {
+    let trimmed = url.split(['?', '#']).next().unwrap_or(url);
+    let last = trimmed.rsplit(['/', '\\']).next().unwrap_or("");
+    percent_decode(last)
+}
+
+fn asset_kind(url: &str) -> &'static str {
+    if is_portable_exe_name(&url_file_name(url)) {
+        "exe"
+    } else {
+        "installer"
+    }
+}
+
+fn is_allowed_open_url(raw: &str) -> bool {
+    let Ok(url) = tauri::Url::parse(raw) else {
+        return false;
+    };
+    if url.scheme() != "https" {
+        return false;
+    }
+    if !url.username().is_empty() || url.password().is_some() || url.port().is_some() {
+        return false;
+    }
+    matches!(
+        url.host_str(),
+        Some("www.roblox.com") | Some("wearedevs.net") | Some("trakteer.id")
+    )
+}
+
+fn is_allowed_update_url(raw: &str) -> bool {
+    let Ok(url) = tauri::Url::parse(raw) else {
+        return false;
+    };
+    if url.scheme() != "https" {
+        return false;
+    }
+    if !url.username().is_empty() || url.password().is_some() || url.port().is_some() {
+        return false;
+    }
+    match url.host_str() {
+        Some("github.com") => url
+            .path()
+            .to_ascii_lowercase()
+            .starts_with("/valency-studio/roblox-instance/"),
+        Some("objects.githubusercontent.com") => true,
+        _ => false,
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Windows API
@@ -18,9 +147,38 @@ mod win {
     use windows_sys::Win32::System::Threading::{
         CreateMutexW, OpenProcess, TerminateProcess, PROCESS_TERMINATE,
     };
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    /// Open a file/URL through the Win32 shell instead of `cmd /C start`,
+    /// avoiding shell metacharacter parsing and console flashes.
+    pub fn shell_open(file: &str, params: Option<&str>) -> Result<(), String> {
+        let operation = wide("open");
+        let file_w = wide(file);
+        let params_w = params.map(wide);
+        let params_ptr = params_w
+            .as_ref()
+            .map(|p| p.as_ptr())
+            .unwrap_or(std::ptr::null());
+        let result = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                operation.as_ptr(),
+                file_w.as_ptr(),
+                params_ptr,
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            )
+        } as isize;
+        if result > 32 {
+            Ok(())
+        } else {
+            Err(format!("ShellExecuteW failed ({result})"))
+        }
     }
 
     pub fn create_named_mutex(name: &str) -> Result<isize, String> {
@@ -182,6 +340,9 @@ mod win {
     pub fn is_admin() -> bool {
         false
     }
+    pub fn shell_open(_file: &str, _params: Option<&str>) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -200,15 +361,8 @@ mod h64 {
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-    pub fn data_dir() -> PathBuf {
-        let base = std::env::var_os("APPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-        base.join("Roblox-Multi")
-    }
-
     pub fn find_handle64() -> Option<PathBuf> {
-        let mut candidates = vec![data_dir().join("handle64.exe")];
+        let mut candidates = vec![super::app_data_dir().join("handle64.exe")];
         if let Ok(exe) = std::env::current_exe() {
             if let Some(dir) = exe.parent() {
                 candidates.push(dir.join("handle64.exe"));
@@ -256,11 +410,15 @@ try {
 "#;
 
     pub fn download() -> Result<PathBuf, String> {
-        let dest = data_dir().join("handle64.exe");
+        let dest = super::app_data_dir().join("handle64.exe");
         if let Some(dir) = dest.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
-        let script = std::env::temp_dir().join(format!("robolox-h64-{}.ps1", std::process::id()));
+        let script = std::env::temp_dir().join(format!(
+            "robolox-h64-{}-{}.ps1",
+            std::process::id(),
+            super::unix_now()
+        ));
         std::fs::write(&script, DOWNLOAD_SCRIPT).map_err(|e| e.to_string())?;
         let mut cmd = Command::new("powershell");
         cmd.args([
@@ -534,6 +692,7 @@ struct AfkConfig {
     interval_minutes: u32,
 }
 
+const MAIN_WINDOW_LABEL: &str = "main";
 const AFK_TOOLTIP_LABEL: &str = "afk-tooltip";
 const AFK_TOOLTIP_EVENT: &str = "afk-tooltip";
 const AFK_COUNTDOWN_SECS: u64 = 10;
@@ -594,13 +753,11 @@ fn hide_afk_tooltip(app: &tauri::AppHandle) {
 
 #[cfg(windows)]
 mod afk {
-    use super::{
-        AfkConfig, AFK_COUNTDOWN_SECS, AFK_TOOLTIP_EVENT, AFK_TOOLTIP_LABEL,
-    };
+    use super::{AfkConfig, AFK_COUNTDOWN_SECS, AFK_TOOLTIP_EVENT, AFK_TOOLTIP_LABEL};
     use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
     use std::sync::{Arc, Condvar, Mutex};
     use std::thread::JoinHandle;
-    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+    use std::time::{Duration, Instant};
 
     use tauri::{AppHandle, Emitter};
 
@@ -611,9 +768,8 @@ mod afk {
         MapVirtualKeyW, SendInput, SetActiveWindow, SetFocus, VkKeyScanW, INPUT, INPUT_0,
         INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY,
         KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
-        MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_RIGHTDOWN,
-        MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT,
-        MOUSE_EVENT_FLAGS,
+        MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
+        MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT, MOUSE_EVENT_FLAGS,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         BringWindowToTop, EnumWindows, GetClientRect, GetCursorPos, GetForegroundWindow, GetWindow,
@@ -630,10 +786,23 @@ mod afk {
 
     #[derive(Clone, Copy)]
     enum Action {
-        Key { vk: u16, extended: bool },
-        MouseButton { down: u32, up: u32, data: u32 },
+        Key {
+            vk: u16,
+            extended: bool,
+            modifiers: u8,
+        },
+        MouseButton {
+            down: u32,
+            up: u32,
+            data: u32,
+        },
         Wheel(i32),
     }
+
+    // VkKeyScanW mengembalikan bit shift state di byte tinggi.
+    const MOD_SHIFT: u8 = 1;
+    const MOD_CTRL: u8 = 2;
+    const MOD_ALT: u8 = 4;
 
     impl Action {
         fn is_mouse(self) -> bool {
@@ -693,7 +862,11 @@ mod afk {
             return Some(Action::Wheel(-WHEEL_DELTA));
         }
         if let Some((vk, extended)) = named_key(&key) {
-            return Some(Action::Key { vk, extended });
+            return Some(Action::Key {
+                vk,
+                extended,
+                modifiers: 0,
+            });
         }
         if let Some(rest) = key.strip_prefix('f') {
             if let Ok(num) = rest.parse::<u32>() {
@@ -701,6 +874,7 @@ mod afk {
                     return Some(Action::Key {
                         vk: 0x70 + (num as u16) - 1,
                         extended: false,
+                        modifiers: 0,
                     });
                 }
             }
@@ -712,6 +886,7 @@ mod afk {
                 return Some(Action::Key {
                     vk: (translated & 0xFF) as u16,
                     extended: false,
+                    modifiers: (translated >> 8) as u8,
                 });
             }
         }
@@ -811,6 +986,45 @@ mod afk {
         }
     }
 
+    fn modifier_vks(modifiers: u8) -> Vec<u16> {
+        let mut vks = Vec::new();
+        if modifiers & MOD_CTRL != 0 {
+            vks.push(0x11);
+        }
+        if modifiers & MOD_ALT != 0 {
+            vks.push(0x12);
+        }
+        if modifiers & MOD_SHIFT != 0 {
+            vks.push(0x10);
+        }
+        vks
+    }
+
+    fn send_key_action(vk: u16, extended: bool, modifiers: u8) -> bool {
+        let mods = modifier_vks(modifiers);
+        for m in &mods {
+            if !send_keyboard(*m, false, false) {
+                for m in mods.iter().rev() {
+                    send_keyboard(*m, true, false);
+                }
+                return false;
+            }
+        }
+        if !mods.is_empty() {
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        let down = send_keyboard(vk, false, extended);
+        std::thread::sleep(Duration::from_millis(200));
+        let up = send_keyboard(vk, true, extended);
+        if !mods.is_empty() {
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        for m in mods.iter().rev() {
+            send_keyboard(*m, true, false);
+        }
+        down && up
+    }
+
     fn perform_action(action: Action, press_count: u32, stop: &AtomicBool) -> bool {
         let total = press_count.max(1);
         let mut completed = 0;
@@ -819,12 +1033,11 @@ mod afk {
                 break;
             }
             let sent = match action {
-                Action::Key { vk, extended } => {
-                    let down = send_keyboard(vk, false, extended);
-                    std::thread::sleep(Duration::from_millis(200));
-                    let up = send_keyboard(vk, true, extended);
-                    down && up
-                }
+                Action::Key {
+                    vk,
+                    extended,
+                    modifiers,
+                } => send_key_action(vk, extended, modifiers),
                 Action::MouseButton { down, up, data } => {
                     let d = send_mouse(down, data);
                     std::thread::sleep(Duration::from_millis(150));
@@ -863,10 +1076,7 @@ mod afk {
 
         let mut all: Vec<HWND> = Vec::new();
         unsafe {
-            EnumWindows(
-                Some(enum_proc),
-                &mut all as *mut Vec<HWND> as LPARAM,
-            );
+            EnumWindows(Some(enum_proc), &mut all as *mut Vec<HWND> as LPARAM);
         }
 
         let mut best: Option<(i64, HWND)> = None;
@@ -1047,13 +1257,6 @@ mod afk {
         (total, ok)
     }
 
-    fn unix_now() -> u64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0)
-    }
-
     enum WaitOutcome {
         Elapsed,
         Triggered,
@@ -1208,7 +1411,7 @@ mod afk {
 
                 let (total, ok) = run_pass(action, press_count, &stop_flag);
                 if total > 0 {
-                    last_run_flag.store(unix_now(), Ordering::SeqCst);
+                    last_run_flag.store(super::unix_now(), Ordering::SeqCst);
                 }
                 wait = if total > 0 && ok == total {
                     interval
@@ -1257,47 +1460,104 @@ mod afk {
 
 #[cfg(windows)]
 mod updater {
+    use std::io::Read;
     use std::os::windows::process::CommandExt;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    const CHECK_TIMEOUT: Duration = Duration::from_secs(45);
+    const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(300);
 
     pub const REPO: &str = "valency-studio/Roblox-Instance";
-    pub const APP_EXE_NAME: &str = "Roblox Multi Instance.exe";
 
-    fn run_ps(script: &str) -> Result<String, String> {
+    fn run_ps(script: &str, timeout: Duration) -> Result<String, String> {
         let mut cmd = Command::new("powershell");
-        cmd.args(["-NoProfile", "-NonInteractive", "-Command", script])
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .creation_flags(CREATE_NO_WINDOW);
-        let out = cmd.output().map_err(|e| e.to_string())?;
-        if !out.status.success() {
-            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+        cmd.args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            script,
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .creation_flags(CREATE_NO_WINDOW);
+        let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+        let mut stdout = child.stdout.take().ok_or_else(|| "stdout".to_string())?;
+        let mut stderr = child.stderr.take().ok_or_else(|| "stderr".to_string())?;
+        // Drain pipes on separate threads so large output cannot deadlock the
+        // process while we wait for exit.
+        let out_reader = std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = stdout.read_to_end(&mut buf);
+            buf
+        });
+        let err_reader = std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = stderr.read_to_end(&mut buf);
+            buf
+        });
+
+        let started = Instant::now();
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break status,
+                Ok(None) => {
+                    if started.elapsed() >= timeout {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        let _ = out_reader.join();
+                        let _ = err_reader.join();
+                        return Err("timeout".into());
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                Err(e) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = out_reader.join();
+                    let _ = err_reader.join();
+                    return Err(e.to_string());
+                }
+            }
+        };
+
+        let stdout = out_reader.join().unwrap_or_default();
+        let stderr = err_reader.join().unwrap_or_default();
+        if !status.success() {
+            let msg = String::from_utf8_lossy(&stderr).trim().to_string();
+            return Err(if msg.is_empty() {
+                format!("powershell exit {}", status.code().unwrap_or(-1))
+            } else {
+                msg
+            });
         }
-        Ok(String::from_utf8_lossy(&out.stdout).to_string())
+        Ok(String::from_utf8_lossy(&stdout).to_string())
     }
 
     pub fn fetch_latest() -> Result<(String, String, String), String> {
+        // GitHub replaces spaces in release asset names with dots
+        // ("Roblox.Multi.Instance.exe"), so accept both spellings.
         let script = format!(
             "$ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 try {{
-  $r = Invoke-RestMethod -Uri 'https://api.github.com/repos/{repo}/releases/latest' -Headers @{{ 'User-Agent' = 'Roblox-Multi' }} -UseBasicParsing
-  $asset = @($r.assets | Where-Object {{ $_.name -eq '{exe_name}' }})[0]
+  $r = Invoke-RestMethod -Uri 'https://api.github.com/repos/{repo}/releases/latest' -Headers @{{ 'User-Agent' = 'Roblox-Multi' }} -UseBasicParsing -TimeoutSec 30
+  $asset = @($r.assets | Where-Object {{ $_.name -ieq 'Roblox Multi Instance.exe' -or $_.name -ieq 'Roblox.Multi.Instance.exe' }})[0]
   if (-not $asset) {{ $asset = @($r.assets | Where-Object {{ $_.name -like '*-setup.exe' }})[0] }}
-  if (-not $asset) {{ $asset = @($r.assets | Where-Object {{ $_.name -like '*.exe' }})[0] }}
+  if (-not $asset) {{ $asset = @($r.assets | Where-Object {{ $_.name -like '*.exe' -and $_.name -notlike '*-setup.exe' }})[0] }}
   $url = if ($asset) {{ $asset.browser_download_url }} else {{ '' }}
   $body = if ($r.body) {{ $r.body }} else {{ '' }}
   ConvertTo-Json -Compress -Depth 3 @{{ version = ($r.tag_name -replace '^v', ''); changelog = $body; url = $url }}
 }} catch {{ exit 1 }}
 ",
             repo = REPO,
-            exe_name = APP_EXE_NAME
         );
-        let raw = run_ps(&script)?;
+        let raw = run_ps(&script, CHECK_TIMEOUT)?;
         let v: serde_json::Value = serde_json::from_str(raw.trim()).map_err(|e| e.to_string())?;
         let version = v["version"].as_str().unwrap_or("").trim().to_string();
         let changelog = v["changelog"].as_str().unwrap_or("").to_string();
@@ -1315,22 +1575,18 @@ try {{
         let script = format!(
             "$ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-Invoke-WebRequest -Uri '{url}' -OutFile '{dest}' -UseBasicParsing
+Invoke-WebRequest -Uri '{url}' -OutFile '{dest}' -UseBasicParsing -TimeoutSec 280
 ",
             url = url.replace('\'', "''"),
             dest = dest.to_string_lossy().replace('\'', "''")
         );
-        run_ps(&script)?;
+        run_ps(&script, DOWNLOAD_TIMEOUT)?;
         Ok(dest.to_path_buf())
     }
 
     pub fn run_installer(path: &Path) -> Result<(), String> {
         // NSIS: /S = silent install (tanpa dialog, otomatis).
-        Command::new("cmd")
-            .args(["/C", "start", "", path.to_string_lossy().as_ref(), "/S"])
-            .spawn()
-            .map_err(|e| e.to_string())?;
-        Ok(())
+        super::win::shell_open(&path.to_string_lossy(), Some("/S"))
     }
 
     pub fn old_exe_path(target: &Path) -> PathBuf {
@@ -1358,8 +1614,7 @@ Invoke-WebRequest -Uri '{url}' -OutFile '{dest}' -UseBasicParsing
         if old.is_file() {
             let _ = std::fs::remove_file(&old);
         }
-        std::fs::rename(target, &old)
-            .map_err(|e| format!("gagal menyiapkan update: {e}"))?;
+        std::fs::rename(target, &old).map_err(|e| format!("gagal menyiapkan update: {e}"))?;
         match std::fs::rename(src, target) {
             Ok(_) => {}
             Err(e) if e.kind() == std::io::ErrorKind::CrossesDevices => {
@@ -1374,9 +1629,11 @@ Invoke-WebRequest -Uri '{url}' -OutFile '{dest}' -UseBasicParsing
                 return Err(format!("gagal memasang update: {e}"));
             }
         }
-        Command::new(target)
-            .spawn()
-            .map_err(|e| format!("gagal menjalankan ulang aplikasi: {e}"))?;
+        if let Err(e) = Command::new(target).spawn() {
+            let _ = std::fs::remove_file(target);
+            let _ = std::fs::rename(&old, target);
+            return Err(format!("gagal menjalankan ulang aplikasi: {e}"));
+        }
         Ok(())
     }
 
@@ -1399,7 +1656,6 @@ Invoke-WebRequest -Uri '{url}' -OutFile '{dest}' -UseBasicParsing
 #[cfg(not(windows))]
 mod updater {
     use std::path::{Path, PathBuf};
-    pub const APP_EXE_NAME: &str = "Roblox Multi Instance.exe";
     pub fn fetch_latest() -> Result<(String, String, String), String> {
         Err("Windows only".into())
     }
@@ -1420,9 +1676,7 @@ mod updater {
 // ---------------------------------------------------------------------------
 
 fn is_hex_color(s: &str) -> bool {
-    s.len() == 7
-        && s.starts_with('#')
-        && s[1..].chars().all(|c| c.is_ascii_hexdigit())
+    s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit())
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -1497,15 +1751,22 @@ impl Settings {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
         let data = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        std::fs::write(&path, data).map_err(|e| e.to_string())
+        // Write to a sibling temp file first so an interrupted write cannot
+        // corrupt the user's settings.
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, &data).map_err(|e| e.to_string())?;
+        match std::fs::rename(&tmp, &path) {
+            Ok(()) => Ok(()),
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                Err(e.to_string())
+            }
+        }
     }
 }
 
 fn settings_path() -> PathBuf {
-    let base = std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-    base.join("Roblox-Multi").join("tauri-settings.json")
+    app_data_dir().join("tauri-settings.json")
 }
 
 // ---------------------------------------------------------------------------
@@ -1535,9 +1796,11 @@ fn stop_afk(state: &AppState) {
     }
 }
 
-fn cleanup(state: &AppState) {
+/// Stop only the multi-instance resources (Handle64 monitor + held mutexes).
+/// Anti AFK is independent and must keep running when multi-instance is
+/// disabled.
+fn cleanup_multi(state: &AppState) {
     stop_h64(state);
-    stop_afk(state);
     if let Ok(mut h) = state.handles.lock() {
         for x in h.drain(..) {
             win::close_handle(x);
@@ -1545,23 +1808,15 @@ fn cleanup(state: &AppState) {
     }
 }
 
+/// Full teardown used on application exit.
+fn cleanup(state: &AppState) {
+    cleanup_multi(state);
+    stop_afk(state);
+}
+
 impl Drop for AppState {
     fn drop(&mut self) {
-        if let Ok(mut g) = self.h64_monitor.lock() {
-            if let Some(m) = g.take() {
-                m.stop();
-            }
-        }
-        if let Ok(mut g) = self.afk_monitor.lock() {
-            if let Some(m) = g.take() {
-                m.stop();
-            }
-        }
-        if let Ok(mut h) = self.handles.lock() {
-            for x in h.drain(..) {
-                win::close_handle(x);
-            }
-        }
+        cleanup(self);
     }
 }
 
@@ -1570,7 +1825,11 @@ fn held_count(state: &AppState) -> usize {
 }
 
 fn h64_running(state: &AppState) -> bool {
-    state.h64_monitor.lock().map(|m| m.is_some()).unwrap_or(false)
+    state
+        .h64_monitor
+        .lock()
+        .map(|m| m.is_some())
+        .unwrap_or(false)
 }
 
 fn file_key(exe: &std::path::Path) -> Option<String> {
@@ -1622,11 +1881,21 @@ fn verify_fresh(state: &AppState, exe: &std::path::Path) -> bool {
     ok
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ProcInfoOut {
     pid: u32,
     name: String,
+}
+
+fn list_processes_inner() -> Vec<ProcInfoOut> {
+    win::list_roblox_processes()
+        .into_iter()
+        .map(|p| ProcInfoOut {
+            pid: p.pid,
+            name: p.name,
+        })
+        .collect()
 }
 
 #[derive(Serialize)]
@@ -1639,6 +1908,7 @@ struct Report {
     active: bool,
     method: String,
     anti_afk_running: bool,
+    processes: Vec<ProcInfoOut>,
 }
 
 fn make_report(state: &AppState, killed: u32, failed: u32) -> Report {
@@ -1652,7 +1922,8 @@ fn make_report(state: &AppState, killed: u32, failed: u32) -> Report {
     } else {
         ""
     };
-    let instances = win::list_roblox_processes()
+    let processes = list_processes_inner();
+    let instances = processes
         .iter()
         .filter(|p| p.name.eq_ignore_ascii_case("RobloxPlayerBeta.exe"))
         .count();
@@ -1669,6 +1940,7 @@ fn make_report(state: &AppState, killed: u32, failed: u32) -> Report {
         active,
         method: method.to_string(),
         anti_afk_running,
+        processes,
     }
 }
 
@@ -1775,6 +2047,11 @@ fn get_runtime_info() -> RuntimeInfo {
 
 #[tauri::command]
 fn window_action(window: WebviewWindow, action: String) -> Result<(), String> {
+    // Only the main window is allowed to control itself; the hidden tooltip
+    // window must never be able to minimize, drag, or close the main window.
+    if window.label() != MAIN_WINDOW_LABEL {
+        return Err("not_allowed".into());
+    }
     match action.as_str() {
         "minimize" => window.minimize().map_err(|e| e.to_string()),
         "close" => window.close().map_err(|e| e.to_string()),
@@ -1789,10 +2066,8 @@ fn get_settings() -> Settings {
 }
 
 #[tauri::command]
-fn save_settings(state: State<'_, AppState>, settings: Settings) -> Result<(), String> {
-    let clean = settings.sanitize();
-    let _ = held_count(&state);
-    clean.save()
+fn save_settings(settings: Settings) -> Result<(), String> {
+    settings.sanitize().save()
 }
 
 #[tauri::command]
@@ -1800,61 +2075,77 @@ fn get_status(state: State<'_, AppState>) -> Report {
     make_report(&state, 0, 0)
 }
 
+// Signature verification and download spawn PowerShell; run them off the IPC
+// thread so the webview stays responsive.
 #[tauri::command]
-fn get_handle64_info(state: State<'_, AppState>) -> Handle64Info {
-    handle64_info(&state)
+async fn get_handle64_info(app: tauri::AppHandle) -> Handle64Info {
+    let fallback_admin = win::is_admin();
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        handle64_info(&state)
+    })
+    .await
+    .unwrap_or_else(|_| Handle64Info {
+        found: false,
+        path: String::new(),
+        trusted: false,
+        admin: fallback_admin,
+    })
 }
 
 #[tauri::command]
-fn download_handle64(state: State<'_, AppState>) -> Result<Handle64Info, String> {
-    h64::download()?;
-    if let Ok(mut g) = state.h64_verified.lock() {
-        *g = None;
-    }
-    Ok(handle64_info(&state))
+async fn download_handle64(app: tauri::AppHandle) -> Result<Handle64Info, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        if let Err(e) = h64::download() {
+            log_event(&format!("handle64 download failed: {e}"));
+            return Err(e);
+        }
+        if let Ok(mut g) = state.h64_verified.lock() {
+            *g = None;
+        }
+        Ok::<Handle64Info, String>(handle64_info(&state))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
-fn enable_multi(
-    state: State<'_, AppState>,
-    method: Option<String>,
-    kill: bool,
-) -> Result<Report, String> {
-    let method = method.unwrap_or_else(|| "default".into());
-    if h64_running(&state) || held_count(&state) == MUTEXES.len() {
-        return Ok(make_report(&state, 0, 0));
+fn enable_multi_blocking(state: &AppState, method: String, kill: bool) -> Result<Report, String> {
+    if h64_running(state) || held_count(state) == MUTEXES.len() {
+        return Ok(make_report(state, 0, 0));
     }
 
     if method == "handle64" {
         if !win::is_admin() {
+            log_event("enable_multi(handle64) rejected: admin_required");
             return Err("admin_required".into());
         }
-        let exe = h64::find_handle64().ok_or_else(|| "handle64_missing".to_string())?;
-        if !verify_fresh(&state, &exe) {
+        let exe = match h64::find_handle64() {
+            Some(p) => p,
+            None => {
+                log_event("enable_multi(handle64) rejected: handle64_missing");
+                return Err("handle64_missing".into());
+            }
+        };
+        if !verify_fresh(state, &exe) {
+            log_event("enable_multi(handle64) rejected: handle64_untrusted");
             return Err("handle64_untrusted".into());
         }
-        let (killed, failed) = if kill {
-            win::kill_all_roblox()
-        } else {
-            (0, 0)
-        };
+        let (killed, failed) = if kill { win::kill_all_roblox() } else { (0, 0) };
         let monitor = h64::start_monitor(exe);
-        stop_h64(&state);
+        stop_h64(state);
         if let Ok(mut m) = state.h64_monitor.lock() {
             *m = Some(monitor);
         }
-        return Ok(make_report(&state, killed, failed));
+        log_event("multi-instance enabled (handle64)");
+        return Ok(make_report(state, killed, failed));
     }
 
     let mut handles = state.handles.lock().map_err(|e| e.to_string())?;
     if handles.len() == MUTEXES.len() {
-        return Ok(make_report(&state, 0, 0));
+        return Ok(make_report(state, 0, 0));
     }
-    let (killed, failed) = if kill {
-        win::kill_all_roblox()
-    } else {
-        (0, 0)
-    };
+    let (killed, failed) = if kill { win::kill_all_roblox() } else { (0, 0) };
     let mut created = Vec::new();
     for name in MUTEXES {
         match win::create_named_mutex(name) {
@@ -1863,18 +2154,38 @@ fn enable_multi(
                 for h in created {
                     win::close_handle(h);
                 }
+                drop(handles);
+                log_event(&format!("enable_multi(default) failed: {e}"));
                 return Err(e);
             }
         }
     }
     *handles = created;
     drop(handles);
-    Ok(make_report(&state, killed, failed))
+    log_event("multi-instance enabled (default)");
+    Ok(make_report(state, killed, failed))
+}
+
+#[tauri::command]
+async fn enable_multi(
+    app: tauri::AppHandle,
+    method: Option<String>,
+    kill: bool,
+) -> Result<Report, String> {
+    let method = method.unwrap_or_else(|| "default".into());
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        enable_multi_blocking(&state, method, kill)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 fn disable_multi(state: State<'_, AppState>) -> Result<Report, String> {
-    cleanup(&state);
+    // Only stop multi-instance resources; Anti AFK is independent.
+    cleanup_multi(&state);
+    log_event("multi-instance disabled");
     Ok(make_report(&state, 0, 0))
 }
 
@@ -1910,27 +2221,37 @@ fn get_anti_afk_status(state: State<'_, AppState>) -> AfkStatus {
 }
 
 #[tauri::command]
-fn start_anti_afk(
+async fn start_anti_afk(
     app: tauri::AppHandle,
-    state: State<'_, AppState>,
     key: String,
     press_count: u32,
     interval: u32,
 ) -> Result<AfkStatus, String> {
-    if !afk::is_valid_key(&key) {
-        return Err("invalid_key".into());
-    }
-    let config = AfkConfig {
-        key: key.trim().to_lowercase(),
-        press_count: press_count.clamp(1, 10),
-        interval_minutes: interval.clamp(1, 120),
-    };
-    stop_afk(&state);
-    let monitor = afk::start(config, app)?;
-    if let Ok(mut g) = state.afk_monitor.lock() {
-        *g = Some(monitor);
-    }
-    Ok(afk_status(&state))
+    tauri::async_runtime::spawn_blocking(move || {
+        if !afk::is_valid_key(&key) {
+            return Err("invalid_key".into());
+        }
+        let config = AfkConfig {
+            key: key.trim().to_lowercase(),
+            press_count: press_count.clamp(1, 10),
+            interval_minutes: interval.clamp(1, 120),
+        };
+        let state = app.state::<AppState>();
+        stop_afk(&state);
+        let monitor = match afk::start(config, app.clone()) {
+            Ok(m) => m,
+            Err(e) => {
+                log_event(&format!("anti-afk start failed: {e}"));
+                return Err(e);
+            }
+        };
+        if let Ok(mut g) = state.afk_monitor.lock() {
+            *g = Some(monitor);
+        }
+        Ok(afk_status(&state))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -1942,9 +2263,17 @@ fn poll_afk_tooltip(state: State<'_, AppState>) -> u32 {
 }
 
 #[tauri::command]
-fn stop_anti_afk(state: State<'_, AppState>) -> AfkStatus {
-    stop_afk(&state);
-    afk_status(&state)
+async fn stop_anti_afk(app: tauri::AppHandle) -> AfkStatus {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        stop_afk(&state);
+        afk_status(&state)
+    })
+    .await
+    .unwrap_or(AfkStatus {
+        running: false,
+        last_run: 0,
+    })
 }
 
 #[tauri::command]
@@ -1963,13 +2292,7 @@ fn trigger_anti_afk(state: State<'_, AppState>) -> bool {
 
 #[tauri::command]
 fn list_processes() -> Vec<ProcInfoOut> {
-    win::list_roblox_processes()
-        .into_iter()
-        .map(|p| ProcInfoOut {
-            pid: p.pid,
-            name: p.name,
-        })
-        .collect()
+    list_processes_inner()
 }
 
 #[tauri::command]
@@ -1990,7 +2313,7 @@ fn current_version() -> String {
 fn parse_version_parts(s: &str) -> Vec<u64> {
     s.trim()
         .trim_start_matches(['v', 'V'])
-        .split(|c| c == '.' || c == '-' || c == '+')
+        .split(['.', '-', '+'])
         .map(|part| {
             part.chars()
                 .take_while(|c| c.is_ascii_digit())
@@ -2027,13 +2350,16 @@ fn update_file(kind: &str) -> PathBuf {
     }
 }
 
-fn asset_kind(url: &str) -> &'static str {
-    let name = url.rsplit('/').next().unwrap_or("");
-    if name.eq_ignore_ascii_case(updater::APP_EXE_NAME) {
-        "exe"
-    } else {
-        "installer"
+fn ensure_pe_file(path: &std::path::Path) -> Result<(), String> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).map_err(|e| format!("update file: {e}"))?;
+    let mut magic = [0u8; 2];
+    file.read_exact(&mut magic)
+        .map_err(|_| "update file is too small".to_string())?;
+    if &magic != b"MZ" {
+        return Err("update file is not a Windows executable".into());
     }
+    Ok(())
 }
 
 #[derive(Serialize)]
@@ -2046,8 +2372,7 @@ struct UpdateInfo {
     download_url: String,
 }
 
-#[tauri::command]
-fn check_update() -> Result<UpdateInfo, String> {
+fn check_update_blocking() -> Result<UpdateInfo, String> {
     let (latest, changelog, download_url) = updater::fetch_latest()?;
     let current = current_version();
     Ok(UpdateInfo {
@@ -2060,19 +2385,38 @@ fn check_update() -> Result<UpdateInfo, String> {
 }
 
 #[tauri::command]
-fn download_update(state: State<'_, AppState>, url: String) -> Result<String, String> {
-    let allowed = url.starts_with("https://github.com/")
-        || url.starts_with("https://objects.githubusercontent.com/");
-    if !allowed {
-        return Err("URL not allowed".into());
-    }
-    let kind = asset_kind(&url);
-    let dest = update_file(kind);
-    updater::download(&url, &dest)?;
-    if let Ok(mut g) = state.update_kind.lock() {
-        *g = Some(kind.to_string());
-    }
-    Ok(dest.to_string_lossy().to_string())
+async fn check_update() -> Result<UpdateInfo, String> {
+    tauri::async_runtime::spawn_blocking(check_update_blocking)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn download_update(app: tauri::AppHandle, url: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !is_allowed_update_url(&url) {
+            log_event(&format!("download_update rejected: {url}"));
+            return Err("URL not allowed".into());
+        }
+        let kind = asset_kind(&url);
+        let dest = update_file(kind);
+        if let Err(e) = updater::download(&url, &dest) {
+            log_event(&format!("update download failed: {e}"));
+            return Err(e);
+        }
+        if let Err(e) = ensure_pe_file(&dest) {
+            let _ = std::fs::remove_file(&dest);
+            log_event(&format!("update download rejected: {e}"));
+            return Err(e);
+        }
+        let state = app.state::<AppState>();
+        if let Ok(mut g) = state.update_kind.lock() {
+            *g = Some(kind.to_string());
+        }
+        Ok(dest.to_string_lossy().to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -2083,49 +2427,44 @@ fn install_update(state: State<'_, AppState>) -> Result<(), String> {
         .ok()
         .and_then(|mut g| g.take())
         .unwrap_or_else(|| "installer".to_string());
+    let src = update_file(if kind == "exe" { "exe" } else { "installer" });
+    // Validate the downloaded payload before tearing down running monitors.
+    if !src.is_file() {
+        return Err("update_missing".into());
+    }
+    ensure_pe_file(&src)?;
+
     cleanup(&state);
     if kind == "exe" {
-        let src = update_file("exe");
-        if !src.is_file() {
-            return Err("update_missing".into());
-        }
         let target = std::env::current_exe().map_err(|e| e.to_string())?;
-        updater::replace_and_restart(&src, &target)?;
-    } else {
-        let path = update_file("installer");
-        if !path.is_file() {
-            return Err("update_missing".into());
+        if let Err(e) = updater::replace_and_restart(&src, &target) {
+            log_event(&format!("update install failed: {e}"));
+            return Err(e);
         }
-        updater::run_installer(&path)?;
+        log_event("update installed (exe)");
+    } else {
+        if let Err(e) = updater::run_installer(&src) {
+            log_event(&format!("update install failed: {e}"));
+            return Err(e);
+        }
+        log_event("update installed (installer)");
     }
     std::process::exit(0);
 }
 
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
-    let allowed = url.starts_with("https://www.roblox.com")
-        || url.starts_with("https://wearedevs.net")
-        || url.starts_with("https://trakteer.id");
-    if !allowed {
+    if !is_allowed_open_url(&url) {
+        log_event(&format!("open_url rejected: {url}"));
         return Err("URL not allowed".into());
     }
-    #[cfg(windows)]
-    {
-        std::process::Command::new("cmd")
-            .args(["/C", "start", "", &url])
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = url;
-    }
-    Ok(())
+    win::shell_open(&url, None)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     updater::cleanup_old_exe();
+    log_event(&format!("app started v{}", current_version()));
     let app = tauri::Builder::default()
         .manage(AppState::default())
         .manage(parse_startup())
@@ -2139,7 +2478,7 @@ pub fn run() {
         .on_window_event(|window, event| {
             // Jendela tooltip Anti AFK tersembunyi tetap terbuka; pastikan
             // menutup jendela utama mengakhiri aplikasi seperti sebelumnya.
-            if window.label() == "main"
+            if window.label() == MAIN_WINDOW_LABEL
                 && matches!(event, tauri::WindowEvent::CloseRequested { .. })
             {
                 window.app_handle().exit(0);
@@ -2181,4 +2520,258 @@ pub fn run() {
             cleanup(&handle.state::<AppState>());
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hex_color_validation() {
+        assert!(is_hex_color("#10b981"));
+        assert!(is_hex_color("#ABCDEF"));
+        assert!(!is_hex_color("10b981"));
+        assert!(!is_hex_color("#10b98"));
+        assert!(!is_hex_color("#10b98g"));
+        assert!(!is_hex_color(""));
+    }
+
+    #[test]
+    fn afk_key_normalization() {
+        assert_eq!(normalize_afk_key("W").as_deref(), Some("w"));
+        assert_eq!(normalize_afk_key("  f12 ").as_deref(), Some("f12"));
+        assert_eq!(normalize_afk_key("space").as_deref(), Some("space"));
+        assert_eq!(normalize_afk_key("lmb").as_deref(), Some("lmb"));
+        assert_eq!(
+            normalize_afk_key("scroll_down").as_deref(),
+            Some("scroll_down")
+        );
+        assert_eq!(normalize_afk_key("!").as_deref(), Some("!"));
+        assert_eq!(normalize_afk_key(""), None);
+        assert_eq!(normalize_afk_key("   "), None);
+        assert_eq!(normalize_afk_key("ab"), None);
+        assert_eq!(normalize_afk_key("f0"), None);
+        assert_eq!(normalize_afk_key("f01"), None);
+        assert_eq!(normalize_afk_key("f13"), None);
+        assert_eq!(normalize_afk_key("é"), None);
+    }
+
+    #[test]
+    fn settings_defaults_and_sanitize() {
+        let d = Settings::default();
+        assert_eq!(d.mode, "dark");
+        assert_eq!(d.accent, "#10b981");
+        assert_eq!(d.lang, "id");
+        assert_eq!(d.method, "default");
+        assert_eq!(d.anti_afk_key, "w");
+        assert_eq!(d.anti_afk_press_count, 1);
+        assert_eq!(d.anti_afk_interval, 10);
+
+        let dirty = Settings {
+            mode: "neon".into(),
+            accent: "#ABCDEF".into(),
+            lang: "fr".into(),
+            method: "magic".into(),
+            anti_afk: true,
+            anti_afk_key: " F5 ".into(),
+            anti_afk_press_count: 42,
+            anti_afk_interval: 0,
+            ..Settings::default()
+        }
+        .sanitize();
+        assert_eq!(dirty.mode, "dark");
+        assert_eq!(dirty.accent, "#abcdef");
+        assert_eq!(dirty.lang, "id");
+        assert_eq!(dirty.method, "default");
+        assert!(dirty.anti_afk);
+        assert_eq!(dirty.anti_afk_key, "f5");
+        assert_eq!(dirty.anti_afk_press_count, 10);
+        assert_eq!(dirty.anti_afk_interval, 1);
+
+        let bad_accent = Settings {
+            accent: "green".into(),
+            anti_afk_press_count: 0,
+            anti_afk_interval: 999,
+            anti_afk_key: "nope".into(),
+            ..Settings::default()
+        }
+        .sanitize();
+        assert_eq!(bad_accent.accent, "#10b981");
+        assert_eq!(bad_accent.anti_afk_press_count, 1);
+        assert_eq!(bad_accent.anti_afk_interval, 120);
+        assert_eq!(bad_accent.anti_afk_key, "w");
+    }
+
+    #[test]
+    fn version_comparison() {
+        assert_eq!(parse_version_parts("v2.6.0"), vec![2, 6, 0]);
+        assert_eq!(parse_version_parts("2.6.0-beta.1"), vec![2, 6, 0]);
+        assert!(is_newer("v2.7.0", "2.6.0"));
+        assert!(is_newer("2.6.1", "2.6.0"));
+        assert!(is_newer("2.6.10", "2.6.9"));
+        assert!(is_newer("v3.0.0-beta.1", "2.6.0"));
+        assert!(!is_newer("2.6.0", "2.6.0"));
+        assert!(!is_newer("2.6", "2.6.0"));
+        assert!(!is_newer("2.5.9", "2.6.0"));
+        assert!(!is_newer("", "2.6.0"));
+        assert!(!is_newer("not-a-version", "2.6.0"));
+    }
+
+    #[test]
+    fn url_file_name_and_percent_decoding() {
+        assert_eq!(
+            url_file_name(
+                "https://github.com/valency-studio/Roblox-Instance/releases/download/v2.6.0/Roblox.Multi.Instance.exe"
+            ),
+            "Roblox.Multi.Instance.exe"
+        );
+        assert_eq!(
+            url_file_name("https://example.com/Roblox%20Multi%20Instance.exe?download=1"),
+            "Roblox Multi Instance.exe"
+        );
+        assert_eq!(url_file_name("https://example.com/path/"), "");
+        assert_eq!(percent_decode("a%20b%2fc"), "a b/c");
+        assert_eq!(percent_decode("100%"), "100%");
+    }
+
+    #[test]
+    fn portable_exe_name_matches_spaces_and_dots() {
+        assert!(is_portable_exe_name("Roblox Multi Instance.exe"));
+        assert!(is_portable_exe_name("Roblox.Multi.Instance.exe"));
+        assert!(is_portable_exe_name("  roblox.multi.instance.EXE "));
+        assert!(!is_portable_exe_name(
+            "Roblox.Multi.Instance_2.6.0_x64-setup.exe"
+        ));
+        assert!(!is_portable_exe_name("Roblox Multi Instance"));
+    }
+
+    #[test]
+    fn update_asset_kind() {
+        assert_eq!(
+            asset_kind("https://github.com/valency-studio/Roblox-Instance/releases/download/v2.6.0/Roblox.Multi.Instance.exe"),
+            "exe"
+        );
+        assert_eq!(
+            asset_kind("https://github.com/valency-studio/Roblox-Instance/releases/download/v2.6.0/Roblox%20Multi%20Instance.exe"),
+            "exe"
+        );
+        assert_eq!(
+            asset_kind("https://github.com/valency-studio/Roblox-Instance/releases/download/v2.6.0/Roblox.Multi.Instance.exe?x=1"),
+            "exe"
+        );
+        assert_eq!(
+            asset_kind("https://github.com/valency-studio/Roblox-Instance/releases/download/v2.6.0/Roblox.Multi.Instance_2.6.0_x64-setup.exe"),
+            "installer"
+        );
+        assert_eq!(asset_kind("https://github.com/valency-studio/Roblox-Instance/releases/download/v2.6.0/other.exe"), "installer");
+    }
+
+    #[test]
+    fn open_url_allowlist_is_strict() {
+        assert!(is_allowed_open_url("https://www.roblox.com"));
+        assert!(is_allowed_open_url("https://www.roblox.com/discover"));
+        assert!(is_allowed_open_url("https://wearedevs.net"));
+        assert!(is_allowed_open_url("https://trakteer.id/valencystudio/tip"));
+
+        assert!(!is_allowed_open_url("http://www.roblox.com"));
+        assert!(!is_allowed_open_url(
+            "https://www.roblox.com.evil.example/x"
+        ));
+        assert!(!is_allowed_open_url("https://www.roblox.com@evil.example/"));
+        assert!(!is_allowed_open_url("https://user@www.roblox.com/"));
+        assert!(!is_allowed_open_url("https://www.roblox.com:8443/"));
+        assert!(!is_allowed_open_url("https://wearedevs.net.evil.example"));
+        assert!(!is_allowed_open_url(
+            "https://evil.example/?u=https://www.roblox.com"
+        ));
+        assert!(!is_allowed_open_url("javascript:alert(1)"));
+        assert!(!is_allowed_open_url("https://www.roblox.com&calc.exe"));
+        assert!(!is_allowed_open_url(""));
+    }
+
+    #[test]
+    fn update_url_allowlist_is_strict() {
+        assert!(is_allowed_update_url(
+            "https://github.com/valency-studio/Roblox-Instance/releases/download/v2.6.0/Roblox.Multi.Instance.exe"
+        ));
+        assert!(is_allowed_update_url(
+            "https://objects.githubusercontent.com/github-production-release-asset/123/456"
+        ));
+        assert!(!is_allowed_update_url(
+            "http://github.com/valency-studio/Roblox-Instance/releases/download/v2.6.0/a.exe"
+        ));
+        assert!(!is_allowed_update_url(
+            "https://github.com.evil.example/valency-studio/Roblox-Instance/a.exe"
+        ));
+        assert!(!is_allowed_update_url(
+            "https://github.com/evil/repo/releases/download/v1/a.exe"
+        ));
+        assert!(!is_allowed_update_url(
+            "https://objects.githubusercontent.com.evil.example/a.exe"
+        ));
+        assert!(!is_allowed_update_url(
+            "https://github.com:8443/valency-studio/Roblox-Instance/a.exe"
+        ));
+        assert!(!is_allowed_update_url(
+            "https://user@github.com/valency-studio/Roblox-Instance/a.exe"
+        ));
+        assert!(!is_allowed_update_url(""));
+    }
+
+    #[test]
+    fn ensure_pe_file_checks_mz_magic() {
+        let dir = std::env::temp_dir().join(format!("roblox-multi-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let good = dir.join("good.exe");
+        std::fs::write(&good, b"MZrest").unwrap();
+        assert!(ensure_pe_file(&good).is_ok());
+        let bad = dir.join("bad.exe");
+        std::fs::write(&bad, b"XXrest").unwrap();
+        assert!(ensure_pe_file(&bad).is_err());
+        let tiny = dir.join("tiny.exe");
+        std::fs::write(&tiny, b"M").unwrap();
+        assert!(ensure_pe_file(&tiny).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn settings_json_is_camel_case_and_backward_compatible() {
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(json.contains("\"antiAfkKey\":\"w\""));
+        assert!(json.contains("\"killOnEnable\":true"));
+        assert!(json.contains("\"antiAfkInterval\":10"));
+
+        // Older/partial files still load thanks to #[serde(default)].
+        let partial: Settings =
+            serde_json::from_str(r#"{"mode":"light","antiAfk":true,"antiAfkKey":"F5"}"#).unwrap();
+        assert_eq!(partial.mode, "light");
+        assert!(partial.anti_afk);
+        assert_eq!(partial.anti_afk_key, "F5");
+        assert_eq!(partial.accent, "#10b981");
+        assert_eq!(partial.anti_afk_interval, 10);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn singleton_handle_parser_extracts_hex_handles() {
+        let output = "  1A4: Event          \\BaseNamedObjects\\ROBLOX_singletonEvent\r\n  b2c: Mutant         \\Sessions\\1\\BaseNamedObjects\\ROBLOX_singletonMutex\r\n   40: File           C:\\Windows\r\n  1A4: Event          \\BaseNamedObjects\\ROBLOX_singletonEvent\r\n";
+        assert_eq!(
+            h64::parse_singleton_handles(output),
+            vec!["1A4".to_string(), "B2C".to_string()]
+        );
+        assert!(h64::parse_singleton_handles("   40: File  C:\\Windows").is_empty());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn afk_key_validation() {
+        assert!(afk::is_valid_key("w"));
+        assert!(afk::is_valid_key("F12"));
+        assert!(afk::is_valid_key("space"));
+        assert!(afk::is_valid_key("lmb"));
+        assert!(afk::is_valid_key("scroll_down"));
+        assert!(!afk::is_valid_key("f13"));
+        assert!(!afk::is_valid_key("not-a-key"));
+        assert!(!afk::is_valid_key(""));
+    }
 }

@@ -30,7 +30,10 @@ Prinsip desain:
 - **Satu file backend.** Semua logika Rust ada di `src-tauri/src/lib.rs` (dipicu `src/main.rs`).
 - **Tanpa bundler frontend.** `tauri.conf.json` menunjuk `frontendDist: ../ui`; akses Tauri lewat global `window.__TAURI__` (`withGlobalTauri: true`).
 - **Konvensi IPC.** Struct Rust memakai `#[serde(rename_all = "camelCase")]` sehingga `snake_case` Rust = `camelCase` JavaScript.
+- **Keamanan berlapis.** CSP ketat di `tauri.conf.json`, allowlist URL ketat (`tauri::Url`), pembukaan URL/installer lewat `ShellExecuteW` (bukan `cmd /C start`), validasi header `MZ` untuk payload update, dan verifikasi tanda tangan Authenticode untuk `handle64.exe`.
 - **Portabilitas kompilasi.** Semua kode Windows-specific dibungkus `#[cfg(windows)]` dengan stub `#[cfg(not(windows))]` agar tetap terkompilasi (fungsinya hanya aktif di Windows).
+- **Data aplikasi** berada di `%APPDATA%\Roblox-Multi\` (`app_data_dir()`): `tauri-settings.json`, `handle64.exe`, dan `app.log`.
+- **Logging diagnostik.** `log_event()` menulis ke `app.log` (dirotasi ke `app.log.old` pada 512 KiB): start aplikasi, aktif/nonaktif multi-instance, gagal unduh handle64, gagal unduh/instal update, URL ditolak, gagal mulai Anti AFK. Kegagalan menulis log diabaikan.
 
 ## Backend Rust
 
@@ -67,27 +70,32 @@ Terinspirasi dari panel Anti-AFK milik [RobloxAccountManager](https://github.com
   5. Kirim input lewat `SendInput` (`KEYEVENTF_SCANCODE` dari `MapVirtualKeyW`, atau event mouse) sebanyak `pressCount` kali (jeda ~200 ms turun/naik tombol).
   6. Kembalikan posisi pointer ke tempat semula (`SetCursorPos`), `WINDOWPLACEMENT` semua jendela, dan fokus jendela sebelumnya.
 - **Tooltip hitung mundur 10 detik** (`AFK_COUNTDOWN_SECS`): tepat sebelum aksi (10 detik terakhir interval, atau 10 detik sebelum retry 15 detik), monitor menampilkan jendela `afk-tooltip` (`place_afk_tooltip`) di dekat kursor — posisi diperbarui tiap 100 ms lewat `AppHandle::cursor_position()` + `monitor_from_point()`/`primary_monitor()` dan dibatasi ke area kerja monitor (`work_area`). Jendela ini transparan, frameless, always-on-top, `skipTaskbar`, `focus: false`, `focusable: false`, dan `set_ignore_cursor_events(true)` sehingga tidak mengambil fokus/klik. Teks `"Anti-AFK Maintenance in {n}s"` / `"Perawatan Anti-AFK dalam {n} detik"` dikirim lewat event `afk-tooltip` (`emit_to`) dan disediakan juga via polling `poll_afk_tooltip`. Tooltip dibatalkan/dihitung ulang bila trigger manual ditekan, dan disembunyikan saat hitung mundur selesai atau monitor dihentikan.
+- Aksi tombol dengan modifier: hasil `VkKeyScanW` untuk simbol tunggal kini menyimpan byte shift state (`MOD_SHIFT`/`MOD_CTRL`/`MOD_ALT`), sehingga `!`, `@`, dan sejenisnya dikirim dengan modifier yang benar (turunkan modifier → tombol → naikkan tombol → lepaskan modifier).
 - `AfkConfig { key, press_count, interval_minutes }`; nilai diklem: `press_count` 1–10, `interval_minutes` 1–120.
 
 ### `mod updater` — Update dalam aplikasi
 
-- `fetch_latest()` — PowerShell `Invoke-RestMethod` ke `https://api.github.com/repos/valency-studio/Roblox-Instance/releases/latest`; memilih aset **`Roblox Multi Instance.exe`** (single exe, prioritas) atau fallback `-setup.exe`/`.exe` apa pun, dan mengembalikan `(versi, changelog, urlUnduh)` sebagai JSON.
-- `download(url, dest)` — `Invoke-WebRequest` ke file temp: `%TEMP%\roblox-multi-instance-update.exe` (exe) atau `%TEMP%\roblox-multi-instance-update-setup.exe` (installer). Jenis aset disimpan di `AppState.update_kind`.
-- `run_installer(path)` — `cmd /C start` installer secara detached dengan flag **`/S`** (NSIS silent install — tanpa dialog, otomatis). Hanya fallback.
-- `replace_and_restart(src, target)` — update single-exe: rename exe berjalan → `<nama>.exe.old` (rename diizinkan saat proses hidup; delete tidak), pindahkan file temp ke lokasi exe (fallback copy+delete jika lintas drive; rollback jika gagal), lalu spawn exe baru. File `.old` dibersihkan saat startup berikutnya (`cleanup_old_exe()` di `run()`).
+- `run_ps(script, timeout)` — PowerShell `-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command`; stdout/stderr dikuras di thread terpisah, proses dipantau dengan `try_wait` dan dibunuh bila melewati batas waktu (45 detik untuk cek, 300 detik untuk unduh).
+- `fetch_latest()` — PowerShell `Invoke-RestMethod` ke `https://api.github.com/repos/valency-studio/Roblox-Instance/releases/latest`; memilih aset **`Roblox Multi Instance.exe`** atau **`Roblox.Multi.Instance.exe`** (GitHub mengganti spasi pada nama aset rilis menjadi titik, jadi kedua ejaan dicocokkan case-insensitive), fallback `*-setup.exe`, lalu `*.exe` lain, dan mengembalikan `(versi, changelog, urlUnduh)` sebagai JSON.
+- `is_portable_exe_name()` / `url_file_name()` / `asset_kind()` — klasifikasi aset tidak bergantung pada spasi mentah: query/fragment dibuang, percent-encoding didekode, dan kedua ejaan nama exe portabel dikenali.
+- `download(url, dest)` — `Invoke-WebRequest` ke file temp: `%TEMP%\roblox-multi-instance-update.exe` (exe) atau `%TEMP%\roblox-multi-instance-update-setup.exe` (installer). Jenis aset disimpan di `AppState.update_kind`. Setelah unduh, `ensure_pe_file()` memastikan file diawali `MZ`; jika tidak, file dihapus dan update ditolak.
+- `run_installer(path)` — membuka installer lewat `win::shell_open` (`ShellExecuteW`) dengan flag **`/S`** (NSIS silent install — tanpa dialog, otomatis). Hanya fallback.
+- `replace_and_restart(src, target)` — update single-exe: rename exe berjalan → `<nama>.exe.old` (rename diizinkan saat proses hidup; delete tidak), pindahkan file temp ke lokasi exe (fallback copy+delete jika lintas drive), lalu spawn exe baru. Bila spawn gagal, exe baru dihapus dan `.old` dikembalikan ke tempatnya. File `.old` dibersihkan saat startup berikutnya (`cleanup_old_exe()` di `run()`).
 - Perbandingan versi: `parse_version_parts()` + `is_newer()` membandingkan 3 komponen numerik (`x.y.z`) setelah membuang prefix `v`.
-- `download_update` menolak URL di luar allowlist `https://github.com/` dan `https://objects.githubusercontent.com/`.
+- `download_update` hanya menerima URL HTTPS dari host `github.com` dengan path `/valency-studio/roblox-instance/...` atau `objects.githubusercontent.com` (tanpa userinfo/port) — `is_allowed_update_url`.
+- Semua perintah yang memanggil PowerShell (`get_handle64_info`, `download_handle64`, `enable_multi` metode handle64, `check_update`, `download_update`, `start_anti_afk`, `stop_anti_afk`) berjalan `async` lewat `tauri::async_runtime::spawn_blocking` sehingga UI tidak membeku.
 
 ### Pengaturan (`Settings`)
 
 - Field: `mode` (dark/light), `accent` (`#rrggbb`), `lang` (id/en), `method` (default/handle64), `autoEnable`, `killOnEnable`, `confirmKill`, `alwaysOnTop`, `antiAfk`, `antiAfkKey` (default `w`), `antiAfkPressCount` (1–10, default 1), `antiAfkInterval` (1–120 menit, default 10).
 - `sanitize()` memaksa nilai legal sebelum load/save — file settings yang rusak/korup selalu jatuh ke default.
-- Lokasi: `%APPDATA%\Roblox-Multi\tauri-settings.json`.
+- Lokasi: `%APPDATA%\Roblox-Multi\tauri-settings.json`. Disimpan secara atomik (tulis `tauri-settings.json.tmp` lalu rename) agar penulisan yang terputus tidak merusak file.
 
 ### `AppState` & siklus hidup
 
 - Memegang: `handles` (handle mutex metode Default), `h64_monitor`, `afk_monitor`, `h64_verified` (cache verifikasi tanda tangan, di-key path+ukuran+mtime file), `update_kind`.
-- `cleanup()` dipanggil saat `RunEvent::ExitRequested`/`Exit` dan saat `disable_multi`: hentikan monitor, tutup semua handle mutex.
+- `cleanup_multi()` — hentikan monitor Handle64 dan tutup handle mutex saja; dipakai oleh `disable_multi` sehingga Anti AFK tetap berjalan saat multi-instance dimatikan.
+- `cleanup()` — `cleanup_multi()` + hentikan monitor Anti AFK; dipanggil saat `RunEvent::ExitRequested`/`Exit` dan `AppState::drop`.
 
 ### Argumen startup (CLI)
 
@@ -106,21 +114,21 @@ Diparse sekali saat boot (`parse_startup`), diutamakan di atas settings tersimpa
 | `get_app_version`, `get_runtime_info` | Info untuk halaman Tentang |
 | `window_action` | `minimize` / `close` / `drag` (jendela frameless) |
 | `get_settings`, `save_settings` | Muat/simpan pengaturan (dengan `sanitize`) |
-| `get_status` | Laporan status: `active`, `held`, `instances`, `method`, `killed/failed`, `antiAfkRunning` |
-| `enable_multi(method, kill)` | Mulai metode terpilih (lihat alur di bawah) |
-| `disable_multi` | Bersihkan mutex + hentikan monitor |
+| `get_status` | Laporan status: `active`, `held`, `instances`, `method`, `killed/failed`, `antiAfkRunning`, dan `processes` (`[{pid, name}]` — satu snapshot proses per polling) |
+| `enable_multi(method, kill)` | Mulai metode terpilih (async, lihat alur di bawah) |
+| `disable_multi` | Bersihkan mutex + hentikan monitor Handle64 saja (Anti AFK tetap berjalan) |
 | `list_processes`, `kill_all` | Manajemen proses Roblox |
 | `get_anti_afk_status` | Status Anti AFK: `running`, `lastRun` (Unix detik) |
-| `start_anti_afk(key, pressCount, interval)` | Mulai/ulang monitor Anti AFK (validasi tombol, klem nilai); error `invalid_key` bila tombol tidak didukung |
-| `stop_anti_afk` | Hentikan monitor Anti AFK |
+| `start_anti_afk(key, pressCount, interval)` | Mulai/ulang monitor Anti AFK (async; validasi tombol, klem nilai); error `invalid_key` bila tombol tidak didukung |
+| `stop_anti_afk` | Hentikan monitor Anti AFK (async) |
 | `trigger_anti_afk` | Kirim aksi Anti AFK sekarang tanpa menunggu interval |
 | `poll_afk_tooltip` | Sisa detik hitung mundur Anti AFK (0 bila tidak ada hitung mundur), dipakai jendela tooltip |
-| `get_handle64_info`, `download_handle64` | Status & unduhan handle64.exe |
+| `get_handle64_info`, `download_handle64` | Status & unduhan handle64.exe (async; verifikasi tanda tangan PowerShell tidak memblokir UI) |
 | `set_always_on_top` | Pin jendela |
-| `check_update` | Ambil rilis terbaru GitHub, bandingkan versi, kembalikan `UpdateInfo` (`current`, `latest`, `available`, `changelog`, `downloadUrl`) |
-| `download_update(url)` | Unduh aset update ke `%TEMP%` (allowlist URL GitHub); jenis aset (exe/installer) dicatat di `AppState.update_kind` |
-| `install_update` | exe: tukar file lalu jalankan ulang aplikasi; installer: silent `/S`. Selalu `cleanup` + keluar |
-| `open_url` | **Allowlist ketat:** hanya `https://www.roblox.com`, `https://wearedevs.net`, dan `https://trakteer.id` |
+| `check_update` | Ambil rilis terbaru GitHub, bandingkan versi, kembalikan `UpdateInfo` (`current`, `latest`, `available`, `changelog`, `downloadUrl`) — async |
+| `download_update(url)` | Unduh aset update ke `%TEMP%` (allowlist URL GitHub ketat, async, validasi `MZ`); jenis aset (exe/installer) dicatat di `AppState.update_kind` |
+| `install_update` | Validasi ulang payload, baru `cleanup`; exe: tukar file lalu jalankan ulang aplikasi; installer: silent `/S`. Lalu keluar |
+| `open_url` | **Allowlist ketat (parsing URL, bukan prefix):** HTTPS, tanpa userinfo/port, host tepat `www.roblox.com`, `wearedevs.net`, atau `trakteer.id`; dibuka lewat `ShellExecuteW` |
 
 Kode error yang dikenali UI: `admin_required`, `handle64_missing`, `handle64_untrusted`, `invalid_key`.
 
@@ -149,16 +157,18 @@ enable_multi("handle64")
 
 ## Frontend (`ui/`)
 
-- **`index.html`** — satu dokumen: sprite ikon SVG (`<symbol>`), sidebar navigasi, dan empat `<section class="view">`: `#page-home`, `#page-afk`, `#page-settings`, `#page-about`. Jendela frameless dengan tombol sendiri (minimize/pin/close) lewat `window_action`.
-- **`tooltip.html` + `tooltip.js`** — isi jendela kedua `afk-tooltip` (`src-tauri/tauri.conf.json`): kotak teks hitung mundur transparan, mendengarkan event `afk-tooltip` dan fallback polling `poll_afk_tooltip`; bahasa mengikuti settings `lang`. Izin event ada di `src-tauri/capabilities/default.json` (`core:event:default` untuk `main` dan `afk-tooltip`).
+- **`index.html`** — satu dokumen: sprite ikon SVG (`.sprite`, disembunyikan lewat CSS), sidebar navigasi, dan empat `<section class="view">`: `#page-home`, `#page-afk`, `#page-settings`, `#page-about`. Jendela frameless dengan tombol sendiri (minimize/pin/close) lewat `window_action`. Elemen interaktif memiliki atribut `aria-*` dan atribut `data-i18n-aria` yang diterjemahkan oleh `applyLanguage()`.
+- **`tooltip.html` + `tooltip.js`** — isi jendela kedua `afk-tooltip` (`src-tauri/tauri.conf.json`): kotak teks hitung mundur transparan dengan bilah progres (`--progress`), mendengarkan event `afk-tooltip` dan fallback polling `poll_afk_tooltip`; bahasa dan tema mengikuti settings `lang`/`mode`. Izin event ada di `src-tauri/capabilities/default.json` (`core:event:default` untuk `main` dan `afk-tooltip`).
 - **`app.js`** — vanilla JS, tanpa dependensi:
-  - `I18N` — kamus string `id` (bawaan) dan `en`; elemen ditandai `data-i18n` / `data-i18n-title`. **String baru wajib ditambahkan ke kedua bahasa.**
+  - `I18N` — kamus string `id` (bawaan) dan `en`; elemen ditandai `data-i18n` / `data-i18n-title` / `data-i18n-aria`. **String baru wajib ditambahkan ke kedua bahasa.**
   - `state` tunggal (settings, enabled, instances, page, update, …) + fungsi render (`renderStatus`, `renderMethod`, `renderProcesses`, `renderAfk`, dst.).
-  - Anti AFK: kartu `#afkCard` di tab khusus `#page-afk` (nav `data-page="afk"`) — switch on/off (`toggleAntiAfk`), perekam tombol/aksi mouse (`startAfkRecording`/`afkTokenFromKeyEvent`, klik lalu tekan tombol atau klik/scroll di tombol tombol aksi), input `pressCount` (1–10) & `interval` (1–120 menit), tombol *Trigger Sekarang*, dan status berjalan + waktu terakhir aksi. Saat settings `antiAfk` aktif, `init()` otomatis memanggil `start_anti_afk`. Perubahan tombol/jumlah/interval saat berjalan langsung me-restart monitor.
-  - Update: `checkUpdate(manual)` → `showUpdateModal(info)` (popup `#updateModal` + changelog markdown-ringan via `renderChangelogLight`) → `doUpdate()` unduh lalu `install_update`. Auto-check diam-diam ~2,5 detik setelah boot; tombol manual di halaman Tentang.
-  - `init()` pada `DOMContentLoaded`: muat settings → timpa argumen startup → render → `refresh()` tiap **2 detik** (proses + status + status Anti AFK) → auto-check update → aktifkan otomatis bila `autoEnable` → mulai Anti AFK bila `antiAfk`.
+  - Anti AFK: kartu `#afkCard` di tab khusus `#page-afk` (nav `data-page="afk"`) — switch on/off (`toggleAntiAfk`), perekam tombol/aksi mouse (`startAfkRecording`/`afkTokenFromKeyEvent`: keyboard termasuk `Esc`/Num Enter, tombol mouse 0–4 termasuk back/forward, scroll di mana saja), tombol stepper `+`/`−` dan input `pressCount` (1–10) & `interval` (1–120 menit) lewat `commitAfkNumber`/`adjustAfkNumber`, tombol *Trigger Sekarang*, dan status berjalan + waktu terakhir aksi. Saat settings `antiAfk` aktif, `init()` otomatis memanggil `start_anti_afk` dan mereset setting bila gagal. Perubahan tombol/jumlah/interval saat berjalan langsung me-restart monitor (`state.afkBusy` mencegah klik ganda).
+  - Update: `checkUpdate(manual)` → `showUpdateModal(info)` (popup `#updateModal` + changelog markdown-ringan via `renderChangelogLight`, focus trap, tutup via Escape/backdrop/tombol `#updateClose`) → `doUpdate()` unduh lalu `install_update`. Auto-check diam-diam ~2,5 detik setelah boot; tombol manual di halaman Tentang. Saat cek/unduh berjalan tombol menampilkan status sibuk.
+  - `init()` pada `DOMContentLoaded`: muat settings → timpa argumen startup → render → `refresh()` tiap **2 detik** (`get_status` + `get_anti_afk_status`; dilewati saat jendela tersembunyi, langsung segar saat fokus/`visibilitychange`) → auto-check update → aktifkan otomatis bila `autoEnable` → mulai Anti AFK bila `antiAfk`.
+  - `renderProcesses()` menyimpan signature data untuk melewati rebuild DOM yang tidak perlu, dan daftar proses bisa diperluas melebihi 5 item (`state.processesExpanded`).
+  - `saveSettings()` melakukan debounce lalu memanggil `flushSettings()`; `flushSettings()` ditunggu sebelum jendela ditutup agar perubahan terakhir tidak hilang.
   - Semua komunikasi backend lewat `invoke()`.
-- **`style.css`** — tema lewat CSS variables; `applyMode()`/`applyAccent()` menyuntikkan mode dan warna aksen; kontras teks aksen dihitung dengan `luminance()`; modal update memakai overlay `.update-overlay` (z-index di atas popover).
+- **`style.css`** — design system terdokumentasi: token warna/radius/bayangan (tema terang bawaan, `html.dark` untuk gelap), komponen per halaman, state aktif/sibuk/kosong/error. `applyMode()`/`applyAccent()` menyuntikkan mode dan warna aksen; kontras teks aksen dihitung dengan `luminance()`; modal update memakai overlay `.update-overlay` (z-index di atas popover). Bila lebar jendela < 900 px sidebar otomatis menjadi ikon saja; `prefers-reduced-motion` menonaktifkan animasi.
 
 ## CI — GitHub Actions (`.github/workflows/release.yml`)
 
@@ -172,7 +182,21 @@ enable_multi("handle64")
 
 | File | Isi |
 |---|---|
-| `tauri-settings.json` | Pengaturan pengguna (camelCase) |
+| `tauri-settings.json` | Pengaturan pengguna (camelCase; ditulis atomik via `.json.tmp`) |
 | `handle64.exe` | Binari Sysinternals, diverifikasi tanda tangan Microsoft |
+| `app.log` / `app.log.old` | Log diagnostik (rotasi 512 KiB) |
 
 File update sementara (`roblox-multi-instance-update*.exe`) berada di `%TEMP%`, bukan folder data.
+
+## Pengujian
+
+Unit test Rust ada di bagian bawah `src-tauri/src/lib.rs` (`#[cfg(test)] mod tests`, 13 tes):
+`hex_color_validation`, `afk_key_normalization`, `settings_defaults_and_sanitize`,
+`settings_json_is_camel_case_and_backward_compatible`, `version_comparison`,
+`url_file_name_and_percent_decoding`, `portable_exe_name_matches_spaces_and_dots`,
+`update_asset_kind`, `open_url_allowlist_is_strict`, `update_url_allowlist_is_strict`,
+`ensure_pe_file_checks_mz_magic`, `singleton_handle_parser_extracts_hex_handles`,
+`afk_key_validation`.
+
+Jalankan: `cargo test` di `src-tauri/`, `cargo clippy --all-targets -- -D warnings`,
+`cargo fmt --check`, serta `node --check ui/app.js ui/tooltip.js`.
