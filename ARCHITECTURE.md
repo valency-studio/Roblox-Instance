@@ -7,6 +7,7 @@ Dokumen ini menjelaskan bagaimana aplikasi bekerja dari dalam: modul Rust, IPC, 
 ```
 ┌─────────────────────────── WebView2 ───────────────────────────┐
 │  ui/index.html + app.js + style.css  (statis, tanpa bundler)   │
+│  ui/tooltip.html + tooltip.js  → jendela `afk-tooltip`         │
 │                                                                 │
 │  invoke("enable_multi") ──┐                                     │
 │  invoke("list_processes") │  window.__TAURI__.core              │
@@ -65,6 +66,7 @@ Terinspirasi dari panel Anti-AFK milik [RobloxAccountManager](https://github.com
   4. Khusus aksi mouse (`lmb`, `rmb`, `mmb`, `mback`, `mfwd`, `scroll_up`, `scroll_down`): simpan posisi pointer awal (`GetCursorPos`), pindahkan pointer ke tengah area klien jendela Roblox (`GetClientRect` + `ClientToScreen` → `SetCursorPos`) sebelum mengirim input agar klik/scroll tidak jatuh ke luar jendela game.
   5. Kirim input lewat `SendInput` (`KEYEVENTF_SCANCODE` dari `MapVirtualKeyW`, atau event mouse) sebanyak `pressCount` kali (jeda ~200 ms turun/naik tombol).
   6. Kembalikan posisi pointer ke tempat semula (`SetCursorPos`), `WINDOWPLACEMENT` semua jendela, dan fokus jendela sebelumnya.
+- **Tooltip hitung mundur 10 detik** (`AFK_COUNTDOWN_SECS`): tepat sebelum aksi (10 detik terakhir interval, atau 10 detik sebelum retry 15 detik), monitor menampilkan jendela `afk-tooltip` (`place_afk_tooltip`) di dekat kursor — posisi diperbarui tiap 100 ms lewat `AppHandle::cursor_position()` + `monitor_from_point()`/`primary_monitor()` dan dibatasi ke area kerja monitor (`work_area`). Jendela ini transparan, frameless, always-on-top, `skipTaskbar`, `focus: false`, `focusable: false`, dan `set_ignore_cursor_events(true)` sehingga tidak mengambil fokus/klik. Teks `"Anti-AFK Maintenance in {n}s"` / `"Perawatan Anti-AFK dalam {n} detik"` dikirim lewat event `afk-tooltip` (`emit_to`) dan disediakan juga via polling `poll_afk_tooltip`. Tooltip dibatalkan/dihitung ulang bila trigger manual ditekan, dan disembunyikan saat hitung mundur selesai atau monitor dihentikan.
 - `AfkConfig { key, press_count, interval_minutes }`; nilai diklem: `press_count` 1–10, `interval_minutes` 1–120.
 
 ### `mod updater` — Update dalam aplikasi
@@ -92,7 +94,7 @@ Terinspirasi dari panel Anti-AFK milik [RobloxAccountManager](https://github.com
 Diparse sekali saat boot (`parse_startup`), diutamakan di atas settings tersimpan:
 
 ```
---page=home|settings|about   --lang=id|en   --mode=dark|light
+--page=home|afk|settings|about   --lang=id|en   --mode=dark|light
 --accent=#rrggbb             --popover=accent|lang
 ```
 
@@ -112,6 +114,7 @@ Diparse sekali saat boot (`parse_startup`), diutamakan di atas settings tersimpa
 | `start_anti_afk(key, pressCount, interval)` | Mulai/ulang monitor Anti AFK (validasi tombol, klem nilai); error `invalid_key` bila tombol tidak didukung |
 | `stop_anti_afk` | Hentikan monitor Anti AFK |
 | `trigger_anti_afk` | Kirim aksi Anti AFK sekarang tanpa menunggu interval |
+| `poll_afk_tooltip` | Sisa detik hitung mundur Anti AFK (0 bila tidak ada hitung mundur), dipakai jendela tooltip |
 | `get_handle64_info`, `download_handle64` | Status & unduhan handle64.exe |
 | `set_always_on_top` | Pin jendela |
 | `check_update` | Ambil rilis terbaru GitHub, bandingkan versi, kembalikan `UpdateInfo` (`current`, `latest`, `available`, `changelog`, `downloadUrl`) |
@@ -146,11 +149,12 @@ enable_multi("handle64")
 
 ## Frontend (`ui/`)
 
-- **`index.html`** — satu dokumen: sprite ikon SVG (`<symbol>`), sidebar navigasi, dan tiga `<section class="view">`: `#page-home`, `#page-settings`, `#page-about`. Jendela frameless dengan tombol sendiri (minimize/pin/close) lewat `window_action`.
+- **`index.html`** — satu dokumen: sprite ikon SVG (`<symbol>`), sidebar navigasi, dan empat `<section class="view">`: `#page-home`, `#page-afk`, `#page-settings`, `#page-about`. Jendela frameless dengan tombol sendiri (minimize/pin/close) lewat `window_action`.
+- **`tooltip.html` + `tooltip.js`** — isi jendela kedua `afk-tooltip` (`src-tauri/tauri.conf.json`): kotak teks hitung mundur transparan, mendengarkan event `afk-tooltip` dan fallback polling `poll_afk_tooltip`; bahasa mengikuti settings `lang`. Izin event ada di `src-tauri/capabilities/default.json` (`core:event:default` untuk `main` dan `afk-tooltip`).
 - **`app.js`** — vanilla JS, tanpa dependensi:
   - `I18N` — kamus string `id` (bawaan) dan `en`; elemen ditandai `data-i18n` / `data-i18n-title`. **String baru wajib ditambahkan ke kedua bahasa.**
   - `state` tunggal (settings, enabled, instances, page, update, …) + fungsi render (`renderStatus`, `renderMethod`, `renderProcesses`, `renderAfk`, dst.).
-  - Anti AFK: kartu `#afkCard` di Beranda — switch on/off (`toggleAntiAfk`), perekam tombol/aksi mouse (`startAfkRecording`/`afkTokenFromKeyEvent`, klik lalu tekan tombol atau klik/scroll di tombol tombol aksi), input `pressCount` (1–10) & `interval` (1–120 menit), tombol *Trigger Sekarang*, dan status berjalan + waktu terakhir aksi. Saat settings `antiAfk` aktif, `init()` otomatis memanggil `start_anti_afk`. Perubahan tombol/jumlah/interval saat berjalan langsung me-restart monitor.
+  - Anti AFK: kartu `#afkCard` di tab khusus `#page-afk` (nav `data-page="afk"`) — switch on/off (`toggleAntiAfk`), perekam tombol/aksi mouse (`startAfkRecording`/`afkTokenFromKeyEvent`, klik lalu tekan tombol atau klik/scroll di tombol tombol aksi), input `pressCount` (1–10) & `interval` (1–120 menit), tombol *Trigger Sekarang*, dan status berjalan + waktu terakhir aksi. Saat settings `antiAfk` aktif, `init()` otomatis memanggil `start_anti_afk`. Perubahan tombol/jumlah/interval saat berjalan langsung me-restart monitor.
   - Update: `checkUpdate(manual)` → `showUpdateModal(info)` (popup `#updateModal` + changelog markdown-ringan via `renderChangelogLight`) → `doUpdate()` unduh lalu `install_update`. Auto-check diam-diam ~2,5 detik setelah boot; tombol manual di halaman Tentang.
   - `init()` pada `DOMContentLoaded`: muat settings → timpa argumen startup → render → `refresh()` tiap **2 detik** (proses + status + status Anti AFK) → auto-check update → aktifkan otomatis bila `autoEnable` → mulai Anti AFK bila `antiAfk`.
   - Semua komunikasi backend lewat `invoke()`.

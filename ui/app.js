@@ -9,6 +9,7 @@ const { invoke } = window.__TAURI__.core;
 const I18N = {
   id: {
     "nav.home": "Beranda",
+    "nav.afk": "Anti AFK",
     "nav.settings": "Pengaturan",
     "nav.about": "Tentang",
     "nav.collapse": "Ciutkan bilah sisi",
@@ -139,6 +140,8 @@ const I18N = {
     "update.noInstaller": "Rilis terbaru tidak punya file installer.",
     "update.changelogEmpty": "Tidak ada catatan perubahan.",
     "afk.title": "Anti AFK",
+    "afk.pageSubtitle": "Atur input berkala untuk semua jendela Roblox. Tooltip hitung mundur 10 detik muncul di dekat kursor sebelum aksi dijalankan.",
+    "afk.tooltip": "Perawatan Anti-AFK dalam {n} detik",
     "afk.desc": "Kirim tekanan tombol berkala ke semua jendela Roblox supaya tidak di-kick karena AFK.",
     "afk.enable": "Aktifkan Anti AFK",
     "afk.enableDesc": "Saat aktif, input dikirim ke tiap jendela Roblox sesuai interval.",
@@ -168,6 +171,7 @@ const I18N = {
   },
   en: {
     "nav.home": "Home",
+    "nav.afk": "Anti AFK",
     "nav.settings": "Settings",
     "nav.about": "About",
     "nav.collapse": "Collapse sidebar",
@@ -298,6 +302,8 @@ const I18N = {
     "update.noInstaller": "The latest release has no installer file.",
     "update.changelogEmpty": "No changelog available.",
     "afk.title": "Anti AFK",
+    "afk.pageSubtitle": "Configure periodic input for all Roblox windows. A 10-second countdown tooltip appears near the cursor before the action runs.",
+    "afk.tooltip": "Anti-AFK Maintenance in {n}s",
     "afk.desc": "Send periodic key presses to every Roblox window so you are not kicked for being AFK.",
     "afk.enable": "Enable Anti AFK",
     "afk.enableDesc": "When on, input is sent to each Roblox window on the chosen interval.",
@@ -336,6 +342,7 @@ const TEAM = "Valency Studio";
 
 const PAGE_META = {
   home: { icon: "#i-power", key: "nav.home" },
+  afk: { icon: "#i-clock", key: "nav.afk" },
   settings: { icon: "#i-settings", key: "nav.settings" },
   about: { icon: "#i-info", key: "nav.about" }
 };

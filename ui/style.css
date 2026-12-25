@@ -1420,6 +1420,33 @@ button {
   color: var(--signal-live);
 }
 
+/* Tooltip hitung mundur Anti AFK (jendela terpisah, selalu di atas) */
+html.tooltip-root,
+body.tooltip-body {
+  background: transparent;
+}
+
+body.tooltip-body {
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+}
+
+.afk-tooltip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
 /* ---------------------------------------------------------------------------
    Tentang
 --------------------------------------------------------------------------- */

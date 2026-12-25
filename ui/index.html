@@ -63,6 +63,10 @@
           <svg class="ic"><use href="#i-power" /></svg>
           <span class="nav-label" data-i18n="nav.home">Beranda</span>
         </button>
+        <button class="nav-item" data-page="afk" type="button">
+          <svg class="ic"><use href="#i-clock" /></svg>
+          <span class="nav-label" data-i18n="nav.afk">Anti AFK</span>
+        </button>
         <button class="nav-item" data-page="settings" type="button">
           <svg class="ic"><use href="#i-settings" /></svg>
           <span class="nav-label" data-i18n="nav.settings">Pengaturan</span>
@@ -188,6 +192,77 @@
                 </div>
               </div>
 
+              <div class="grid-2">
+                <div class="card">
+                  <div class="card-head">
+                    <div class="card-head-main">
+                      <div class="card-title">
+                        <svg class="ic"><use href="#i-activity" /></svg>
+                        <span data-i18n="proc.title">Proses Roblox</span>
+                        <span id="procCount" class="count-badge">0</span>
+                      </div>
+                    </div>
+                    <button id="refreshBtn" class="btn ghost sm" type="button">
+                      <svg class="ic"><use href="#i-refresh" /></svg>
+                      <span data-i18n="proc.refresh">Segarkan</span>
+                    </button>
+                  </div>
+                  <div id="procList" class="proc-list"></div>
+                  <div class="card-foot">
+                    <button id="killBtn" class="btn danger sm" type="button">
+                      <svg class="ic"><use href="#i-x" /></svg>
+                      <span id="killLabel" data-i18n="proc.kill">Tutup Semua Proses</span>
+                    </button>
+                    <span id="killHint" class="hint" hidden data-i18n="proc.confirm">Klik lagi untuk konfirmasi</span>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <div class="card-head">
+                    <div class="card-head-main">
+                      <div class="card-title">
+                        <svg class="ic"><use href="#i-book" /></svg>
+                        <span data-i18n="guide.title">Cara Pakai</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="steps">
+                    <div class="step">
+                      <span class="step-num">1</span>
+                      <div>
+                        <strong data-i18n="guide.s1t">Aktifkan multi-instance</strong>
+                        <p id="guideS1d" data-i18n="guide.s1d">Klik Aktifkan Multi-Instance. Aplikasi memegang dua penanda singleton Roblox.</p>
+                      </div>
+                    </div>
+                    <div class="step">
+                      <span class="step-num">2</span>
+                      <div>
+                        <strong data-i18n="guide.s2t">Buka Roblox</strong>
+                        <p data-i18n="guide.s2d">Jalankan Roblox seperti biasa, lalu buka lagi untuk jendela kedua.</p>
+                      </div>
+                    </div>
+                    <div class="step">
+                      <span class="step-num">3</span>
+                      <div>
+                        <strong data-i18n="guide.s3t">Biarkan tetap terbuka</strong>
+                        <p data-i18n="guide.s3d">Jangan tutup aplikasi ini selama kamu bermain.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================= ANTI AFK ======================= -->
+        <section id="page-afk" class="view">
+          <header class="view-head">
+            <h1 data-i18n="afk.title">Anti AFK</h1>
+            <p data-i18n="afk.pageSubtitle">Atur input berkala untuk semua jendela Roblox. Tooltip hitung mundur 10 detik muncul di dekat kursor sebelum aksi dijalankan.</p>
+          </header>
+          <div class="view-body">
+            <div class="view-inner">
               <div class="card" id="afkCard">
                 <div class="card-head">
                   <div class="card-head-main">
@@ -246,66 +321,6 @@
                     <span data-i18n="afk.trigger">Trigger Sekarang</span>
                   </button>
                   <span id="afkInfo" class="afk-info"></span>
-                </div>
-              </div>
-
-              <div class="grid-2">
-                <div class="card">
-                  <div class="card-head">
-                    <div class="card-head-main">
-                      <div class="card-title">
-                        <svg class="ic"><use href="#i-activity" /></svg>
-                        <span data-i18n="proc.title">Proses Roblox</span>
-                        <span id="procCount" class="count-badge">0</span>
-                      </div>
-                    </div>
-                    <button id="refreshBtn" class="btn ghost sm" type="button">
-                      <svg class="ic"><use href="#i-refresh" /></svg>
-                      <span data-i18n="proc.refresh">Segarkan</span>
-                    </button>
-                  </div>
-                  <div id="procList" class="proc-list"></div>
-                  <div class="card-foot">
-                    <button id="killBtn" class="btn danger sm" type="button">
-                      <svg class="ic"><use href="#i-x" /></svg>
-                      <span id="killLabel" data-i18n="proc.kill">Tutup Semua Proses</span>
-                    </button>
-                    <span id="killHint" class="hint" hidden data-i18n="proc.confirm">Klik lagi untuk konfirmasi</span>
-                  </div>
-                </div>
-
-                <div class="card">
-                  <div class="card-head">
-                    <div class="card-head-main">
-                      <div class="card-title">
-                        <svg class="ic"><use href="#i-book" /></svg>
-                        <span data-i18n="guide.title">Cara Pakai</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="steps">
-                    <div class="step">
-                      <span class="step-num">1</span>
-                      <div>
-                        <strong data-i18n="guide.s1t">Aktifkan multi-instance</strong>
-                        <p id="guideS1d" data-i18n="guide.s1d">Klik Aktifkan Multi-Instance. Aplikasi memegang dua penanda singleton Roblox.</p>
-                      </div>
-                    </div>
-                    <div class="step">
-                      <span class="step-num">2</span>
-                      <div>
-                        <strong data-i18n="guide.s2t">Buka Roblox</strong>
-                        <p data-i18n="guide.s2d">Jalankan Roblox seperti biasa, lalu buka lagi untuk jendela kedua.</p>
-                      </div>
-                    </div>
-                    <div class="step">
-                      <span class="step-num">3</span>
-                      <div>
-                        <strong data-i18n="guide.s3t">Biarkan tetap terbuka</strong>
-                        <p data-i18n="guide.s3d">Jangan tutup aplikasi ini selama kamu bermain.</p>
-                      </div>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Mutex as StdMutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::{State, WebviewWindow};
+use tauri::{Manager, State, WebviewWindow};
 
 // ---------------------------------------------------------------------------
 // Windows API
@@ -534,13 +534,75 @@ struct AfkConfig {
     interval_minutes: u32,
 }
 
+const AFK_TOOLTIP_LABEL: &str = "afk-tooltip";
+const AFK_TOOLTIP_EVENT: &str = "afk-tooltip";
+const AFK_COUNTDOWN_SECS: u64 = 10;
+
+// Posisikan tooltip hitung mundur di dekat kursor, tetap di area kerja monitor.
+fn place_afk_tooltip(app: &tauri::AppHandle) {
+    let Some(win) = app.get_webview_window(AFK_TOOLTIP_LABEL) else {
+        return;
+    };
+    let cursor = match app.cursor_position() {
+        Ok(p) => p,
+        Err(_) => return,
+    };
+    let size = win
+        .outer_size()
+        .unwrap_or(tauri::PhysicalSize::new(280, 36));
+    let monitor = app
+        .monitor_from_point(cursor.x, cursor.y)
+        .ok()
+        .flatten()
+        .or_else(|| app.primary_monitor().ok().flatten());
+
+    let w = size.width as f64;
+    let h = size.height as f64;
+    let mut x = cursor.x + 8.0;
+    let mut y = cursor.y + 16.0;
+
+    if let Some(monitor) = monitor {
+        let area = monitor.work_area();
+        let left = area.position.x as f64;
+        let top = area.position.y as f64;
+        let right = left + area.size.width as f64;
+        let bottom = top + area.size.height as f64;
+        if x + w > right {
+            x = cursor.x - w - 8.0;
+        }
+        if y + h > bottom {
+            y = cursor.y - h - 8.0;
+        }
+        x = x.clamp(left, (right - w).max(left));
+        y = y.clamp(top, (bottom - h).max(top));
+    }
+
+    let _ = win.set_position(tauri::PhysicalPosition::new(
+        x.round() as i32,
+        y.round() as i32,
+    ));
+    if !win.is_visible().unwrap_or(false) {
+        let _ = win.show();
+    }
+}
+
+fn hide_afk_tooltip(app: &tauri::AppHandle) {
+    if let Some(win) = app.get_webview_window(AFK_TOOLTIP_LABEL) {
+        let _ = win.hide();
+    }
+}
+
 #[cfg(windows)]
 mod afk {
-    use super::AfkConfig;
-    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use super::{
+        AfkConfig, AFK_COUNTDOWN_SECS, AFK_TOOLTIP_EVENT, AFK_TOOLTIP_LABEL,
+    };
+    use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
     use std::sync::{Arc, Condvar, Mutex};
     use std::thread::JoinHandle;
-    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+    use tauri::{AppHandle, Emitter};
 
     use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT, TRUE};
     use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
@@ -992,10 +1054,54 @@ mod afk {
             .unwrap_or(0)
     }
 
+    enum WaitOutcome {
+        Elapsed,
+        Triggered,
+        Stopped,
+    }
+
+    // Tunggu `duration` sambil memantau permintaan trigger manual dan stop.
+    fn wait_next(
+        trigger: &(Mutex<bool>, Condvar),
+        stop: &AtomicBool,
+        duration: Duration,
+    ) -> WaitOutcome {
+        let deadline = Instant::now() + duration;
+        let (lock, cvar) = trigger;
+        let mut pending = match lock.lock() {
+            Ok(g) => g,
+            Err(_) => return WaitOutcome::Stopped,
+        };
+        loop {
+            if stop.load(Ordering::SeqCst) {
+                return WaitOutcome::Stopped;
+            }
+            if *pending {
+                *pending = false;
+                return WaitOutcome::Triggered;
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                return WaitOutcome::Elapsed;
+            }
+            let (guard, _) = match cvar.wait_timeout(pending, deadline - now) {
+                Ok(r) => r,
+                Err(_) => return WaitOutcome::Stopped,
+            };
+            pending = guard;
+        }
+    }
+
+    fn set_tooltip(app: &AppHandle, countdown: &AtomicU32, remaining: u32) {
+        countdown.store(remaining, Ordering::SeqCst);
+        let _ = app.emit_to(AFK_TOOLTIP_LABEL, AFK_TOOLTIP_EVENT, remaining);
+    }
+
     pub struct Monitor {
         stop: Arc<AtomicBool>,
         trigger: Arc<(Mutex<bool>, Condvar)>,
         last_run: Arc<AtomicU64>,
+        countdown: Arc<AtomicU32>,
         join: Option<JoinHandle<()>>,
     }
 
@@ -1010,6 +1116,10 @@ mod afk {
 
         pub fn last_run(&self) -> u64 {
             self.last_run.load(Ordering::SeqCst)
+        }
+
+        pub fn countdown(&self) -> u32 {
+            self.countdown.load(Ordering::SeqCst)
         }
 
         pub fn stop(mut self) {
@@ -1031,38 +1141,70 @@ mod afk {
         }
     }
 
-    pub fn start(config: AfkConfig) -> Result<Monitor, String> {
+    pub fn start(config: AfkConfig, app: tauri::AppHandle) -> Result<Monitor, String> {
         let action = parse_action(&config.key).ok_or_else(|| "invalid_key".to_string())?;
         let stop = Arc::new(AtomicBool::new(false));
         let trigger = Arc::new((Mutex::new(false), Condvar::new()));
         let last_run = Arc::new(AtomicU64::new(0));
+        let countdown = Arc::new(AtomicU32::new(0));
 
         let stop_flag = stop.clone();
         let trigger_flag = trigger.clone();
         let last_run_flag = last_run.clone();
+        let countdown_flag = countdown.clone();
+        let app_handle = app;
         let press_count = config.press_count.clamp(1, 10);
         let interval = Duration::from_secs(config.interval_minutes.clamp(1, 120) as u64 * 60);
 
         let join = std::thread::spawn(move || {
             let mut wait = interval;
             while !stop_flag.load(Ordering::SeqCst) {
-                let (lock, cvar) = &*trigger_flag;
-                let mut pending = match lock.lock() {
-                    Ok(g) => g,
-                    Err(_) => break,
-                };
-                if !*pending {
-                    let (guard, _) = match cvar.wait_timeout(pending, wait) {
-                        Ok(r) => r,
-                        Err(_) => break,
-                    };
-                    pending = guard;
+                let countdown_dur = wait.min(Duration::from_secs(AFK_COUNTDOWN_SECS));
+                let lead = wait.saturating_sub(countdown_dur);
+                let mut triggered = false;
+                let mut stopped = false;
+
+                if !lead.is_zero() {
+                    match wait_next(&trigger_flag, &stop_flag, lead) {
+                        WaitOutcome::Stopped => stopped = true,
+                        WaitOutcome::Triggered => triggered = true,
+                        WaitOutcome::Elapsed => {}
+                    }
                 }
-                if stop_flag.load(Ordering::SeqCst) {
+
+                let countdown_secs = countdown_dur.as_secs();
+                if !stopped && !triggered && countdown_secs > 0 {
+                    let mut ticks = countdown_secs * 10;
+                    let mut shown = 0u32;
+                    while ticks > 0 {
+                        if stop_flag.load(Ordering::SeqCst) {
+                            stopped = true;
+                            break;
+                        }
+                        // Ikuti kursor setiap 100 ms, perbarui teks tiap detik.
+                        let remaining = ticks.div_ceil(10) as u32;
+                        if remaining != shown {
+                            set_tooltip(&app_handle, &countdown_flag, remaining);
+                            shown = remaining;
+                        }
+                        super::place_afk_tooltip(&app_handle);
+                        match wait_next(&trigger_flag, &stop_flag, Duration::from_millis(100)) {
+                            WaitOutcome::Stopped => {
+                                stopped = true;
+                                break;
+                            }
+                            WaitOutcome::Triggered => break,
+                            WaitOutcome::Elapsed => {}
+                        }
+                        ticks -= 1;
+                    }
+                }
+
+                set_tooltip(&app_handle, &countdown_flag, 0);
+                super::hide_afk_tooltip(&app_handle);
+                if stopped || stop_flag.load(Ordering::SeqCst) {
                     break;
                 }
-                *pending = false;
-                drop(pending);
 
                 let (total, ok) = run_pass(action, press_count, &stop_flag);
                 if total > 0 {
@@ -1074,12 +1216,14 @@ mod afk {
                     RETRY
                 };
             }
+            countdown_flag.store(0, Ordering::SeqCst);
         });
 
         Ok(Monitor {
             stop,
             trigger,
             last_run,
+            countdown,
             join: Some(join),
         })
     }
@@ -1094,12 +1238,15 @@ mod afk {
         pub fn last_run(&self) -> u64 {
             0
         }
+        pub fn countdown(&self) -> u32 {
+            0
+        }
         pub fn stop(self) {}
     }
     pub fn is_valid_key(_key: &str) -> bool {
         false
     }
-    pub fn start(_config: AfkConfig) -> Result<Monitor, String> {
+    pub fn start(_config: AfkConfig, _app: tauri::AppHandle) -> Result<Monitor, String> {
         Err("Windows only".into())
     }
 }
@@ -1570,7 +1717,7 @@ fn parse_startup() -> Startup {
     let mut s = Startup::default();
     for arg in std::env::args().skip(1) {
         if let Some(v) = arg.strip_prefix("--page=") {
-            if ["home", "settings", "about"].contains(&v) {
+            if ["home", "afk", "settings", "about"].contains(&v) {
                 s.page = Some(v.to_string());
             }
         } else if let Some(v) = arg.strip_prefix("--lang=") {
@@ -1764,6 +1911,7 @@ fn get_anti_afk_status(state: State<'_, AppState>) -> AfkStatus {
 
 #[tauri::command]
 fn start_anti_afk(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     key: String,
     press_count: u32,
@@ -1778,11 +1926,19 @@ fn start_anti_afk(
         interval_minutes: interval.clamp(1, 120),
     };
     stop_afk(&state);
-    let monitor = afk::start(config)?;
+    let monitor = afk::start(config, app)?;
     if let Ok(mut g) = state.afk_monitor.lock() {
         *g = Some(monitor);
     }
     Ok(afk_status(&state))
+}
+
+#[tauri::command]
+fn poll_afk_tooltip(state: State<'_, AppState>) -> u32 {
+    match state.afk_monitor.lock() {
+        Ok(g) => g.as_ref().map(|m| m.countdown()).unwrap_or(0),
+        Err(_) => 0,
+    }
 }
 
 #[tauri::command]
@@ -1973,6 +2129,22 @@ pub fn run() {
     let app = tauri::Builder::default()
         .manage(AppState::default())
         .manage(parse_startup())
+        .setup(|app| {
+            if let Some(win) = app.get_webview_window(AFK_TOOLTIP_LABEL) {
+                let _ = win.set_ignore_cursor_events(true);
+                let _ = win.set_always_on_top(true);
+            }
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Jendela tooltip Anti AFK tersembunyi tetap terbuka; pastikan
+            // menutup jendela utama mengakhiri aplikasi seperti sebelumnya.
+            if window.label() == "main"
+                && matches!(event, tauri::WindowEvent::CloseRequested { .. })
+            {
+                window.app_handle().exit(0);
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             get_startup,
             get_app_version,
@@ -1991,6 +2163,7 @@ pub fn run() {
             start_anti_afk,
             stop_anti_afk,
             trigger_anti_afk,
+            poll_afk_tooltip,
             set_always_on_top,
             open_url,
             check_update,

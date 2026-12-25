@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Core event permissions for the main window and the Anti AFK countdown tooltip.",
+  "windows": ["main", "afk-tooltip"],
+  "permissions": ["core:event:default"]
+}
