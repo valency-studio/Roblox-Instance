@@ -542,7 +542,8 @@ mod afk {
     use std::thread::JoinHandle;
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-    use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT, TRUE};
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT, TRUE};
+    use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
     use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         MapVirtualKeyW, SendInput, SetActiveWindow, SetFocus, VkKeyScanW, INPUT, INPUT_0,
@@ -553,10 +554,11 @@ mod afk {
         MOUSE_EVENT_FLAGS,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        BringWindowToTop, EnumWindows, GetForegroundWindow, GetWindow, GetWindowPlacement,
-        GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindow,
-        IsWindowVisible, SetForegroundWindow, SetWindowPlacement, ShowWindow, GW_OWNER,
-        SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, WINDOWPLACEMENT,
+        BringWindowToTop, EnumWindows, GetClientRect, GetCursorPos, GetForegroundWindow, GetWindow,
+        GetWindowPlacement, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+        GetWindowThreadProcessId, IsWindow, IsWindowVisible, SetCursorPos, SetForegroundWindow,
+        SetWindowPlacement, ShowWindow, GW_OWNER, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED,
+        WINDOWPLACEMENT,
     };
 
     const RETRY: Duration = Duration::from_secs(15);
@@ -569,6 +571,12 @@ mod afk {
         Key { vk: u16, extended: bool },
         MouseButton { down: u32, up: u32, data: u32 },
         Wheel(i32),
+    }
+
+    impl Action {
+        fn is_mouse(self) -> bool {
+            matches!(self, Action::MouseButton { .. } | Action::Wheel(_))
+        }
     }
 
     fn named_key(key: &str) -> Option<(u16, bool)> {
@@ -700,6 +708,44 @@ mod afk {
                 },
             };
             SendInput(1, &input, std::mem::size_of::<INPUT>() as i32) == 1
+        }
+    }
+
+    fn cursor_position() -> Option<POINT> {
+        unsafe {
+            let mut pt = POINT { x: 0, y: 0 };
+            if GetCursorPos(&mut pt) != 0 {
+                Some(pt)
+            } else {
+                None
+            }
+        }
+    }
+
+    fn move_cursor(pt: POINT) -> bool {
+        unsafe { SetCursorPos(pt.x, pt.y) != 0 }
+    }
+
+    // Titik tengah area klien (viewport game) sebuah jendela, dalam koordinat layar.
+    fn window_client_center(hwnd: HWND) -> Option<POINT> {
+        unsafe {
+            let mut rect: RECT = std::mem::zeroed();
+            if GetClientRect(hwnd, &mut rect) == 0 {
+                return None;
+            }
+            let width = rect.right - rect.left;
+            let height = rect.bottom - rect.top;
+            if width <= 0 || height <= 0 {
+                return None;
+            }
+            let mut pt = POINT {
+                x: width / 2,
+                y: height / 2,
+            };
+            if ClientToScreen(hwnd, &mut pt) == 0 {
+                return None;
+            }
+            Some(pt)
         }
     }
 
@@ -879,6 +925,13 @@ mod afk {
         }
 
         let original = unsafe { GetForegroundWindow() };
+        // Simpan posisi pointer awal bila aksi berupa mouse; pointer akan
+        // dipindah ke tengah jendela Roblox agar klik/scroll kena game.
+        let cursor_before = if action.is_mouse() {
+            cursor_position()
+        } else {
+            None
+        };
         let total = states.len();
         let mut ok = 0;
         for st in &states {
@@ -898,9 +951,20 @@ mod afk {
             if !focus_window(st.hwnd) {
                 continue;
             }
+            if action.is_mouse() {
+                if let Some(center) = window_client_center(st.hwnd) {
+                    move_cursor(center);
+                    std::thread::sleep(Duration::from_millis(80));
+                }
+            }
             if perform_action(action, press_count, stop) {
                 ok += 1;
             }
+        }
+
+        // Kembalikan posisi pointer ke tempat semula.
+        if let Some(pt) = cursor_before {
+            move_cursor(pt);
         }
 
         // Kembalikan posisi/keadaan jendela seperti semula.

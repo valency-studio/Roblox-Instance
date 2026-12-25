@@ -62,8 +62,9 @@ Terinspirasi dari panel Anti-AFK milik [RobloxAccountManager](https://github.com
   1. Cari proses `RobloxPlayerBeta.exe` (`win::list_roblox_processes`).
   2. Pilih jendela utama tiap PID lewat `EnumWindows` (visible, tanpa owner, punya judul, area terbesar).
   3. Simpan `WINDOWPLACEMENT`, tampilkan/pulihkan jendela, fokuskan (`AttachThreadInput` + `BringWindowToTop`/`SetForegroundWindow`/`SetActiveWindow`/`SetFocus`, retry 5×).
-  4. Kirim input lewat `SendInput` (`KEYEVENTF_SCANCODE` dari `MapVirtualKeyW`, atau event mouse) sebanyak `pressCount` kali (jeda ~200 ms turun/naik tombol).
-  5. Kembalikan `WINDOWPLACEMENT` semua jendela dan fokus jendela sebelumnya.
+  4. Khusus aksi mouse (`lmb`, `rmb`, `mmb`, `mback`, `mfwd`, `scroll_up`, `scroll_down`): simpan posisi pointer awal (`GetCursorPos`), pindahkan pointer ke tengah area klien jendela Roblox (`GetClientRect` + `ClientToScreen` → `SetCursorPos`) sebelum mengirim input agar klik/scroll tidak jatuh ke luar jendela game.
+  5. Kirim input lewat `SendInput` (`KEYEVENTF_SCANCODE` dari `MapVirtualKeyW`, atau event mouse) sebanyak `pressCount` kali (jeda ~200 ms turun/naik tombol).
+  6. Kembalikan posisi pointer ke tempat semula (`SetCursorPos`), `WINDOWPLACEMENT` semua jendela, dan fokus jendela sebelumnya.
 - `AfkConfig { key, press_count, interval_minutes }`; nilai diklem: `press_count` 1–10, `interval_minutes` 1–120.
 
 ### `mod updater` — Update dalam aplikasi
