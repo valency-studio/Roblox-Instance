@@ -460,6 +460,587 @@ mod h64 {
 }
 
 // ---------------------------------------------------------------------------
+// Anti AFK: kirim input berkala ke jendela Roblox supaya tidak di-kick AFK
+// ---------------------------------------------------------------------------
+
+const AFK_NAMED_KEYS: [&str; 25] = [
+    "backspace",
+    "tab",
+    "enter",
+    "numpadenter",
+    "shift",
+    "ctrl",
+    "alt",
+    "capslock",
+    "space",
+    "pgup",
+    "pgdown",
+    "end",
+    "home",
+    "left",
+    "up",
+    "right",
+    "down",
+    "insert",
+    "delete",
+    "win",
+    "numlock",
+    "scrolllock",
+    "esc",
+    "pause",
+    "printscreen",
+];
+
+const AFK_MOUSE_KEYS: [&str; 7] = [
+    "lmb",
+    "rmb",
+    "mmb",
+    "mback",
+    "mfwd",
+    "scroll_up",
+    "scroll_down",
+];
+
+// Normalisasi nama tombol aksi Anti AFK: huruf/angka/simbol tunggal ASCII,
+// F1-F12, tombol khusus, atau tombol mouse.
+fn normalize_afk_key(raw: &str) -> Option<String> {
+    let key = raw.trim().to_lowercase();
+    if key.is_empty() {
+        return None;
+    }
+    if AFK_NAMED_KEYS.contains(&key.as_str()) || AFK_MOUSE_KEYS.contains(&key.as_str()) {
+        return Some(key);
+    }
+    if let Some(rest) = key.strip_prefix('f') {
+        if let Ok(num) = rest.parse::<u32>() {
+            if (1..=12).contains(&num) && rest == num.to_string() {
+                return Some(key);
+            }
+        }
+    }
+    if key.chars().count() == 1 {
+        let c = key.chars().next().unwrap();
+        if c.is_ascii_graphic() {
+            return Some(key);
+        }
+    }
+    None
+}
+
+#[derive(Clone)]
+struct AfkConfig {
+    key: String,
+    press_count: u32,
+    interval_minutes: u32,
+}
+
+#[cfg(windows)]
+mod afk {
+    use super::AfkConfig;
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::{Arc, Condvar, Mutex};
+    use std::thread::JoinHandle;
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT, TRUE};
+    use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        MapVirtualKeyW, SendInput, SetActiveWindow, SetFocus, VkKeyScanW, INPUT, INPUT_0,
+        INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY,
+        KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+        MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_RIGHTDOWN,
+        MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT,
+        MOUSE_EVENT_FLAGS,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        BringWindowToTop, EnumWindows, GetForegroundWindow, GetWindow, GetWindowPlacement,
+        GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindow,
+        IsWindowVisible, SetForegroundWindow, SetWindowPlacement, ShowWindow, GW_OWNER,
+        SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, WINDOWPLACEMENT,
+    };
+
+    const RETRY: Duration = Duration::from_secs(15);
+    const WHEEL_DELTA: i32 = 120;
+    const XBUTTON1: u32 = 0x0001;
+    const XBUTTON2: u32 = 0x0002;
+
+    #[derive(Clone, Copy)]
+    enum Action {
+        Key { vk: u16, extended: bool },
+        MouseButton { down: u32, up: u32, data: u32 },
+        Wheel(i32),
+    }
+
+    fn named_key(key: &str) -> Option<(u16, bool)> {
+        let (vk, extended) = match key {
+            "backspace" => (0x08, false),
+            "tab" => (0x09, false),
+            "enter" => (0x0D, false),
+            "numpadenter" => (0x0D, true),
+            "shift" => (0x10, false),
+            "ctrl" => (0x11, false),
+            "alt" => (0x12, false),
+            "pause" => (0x13, false),
+            "capslock" => (0x14, false),
+            "esc" => (0x1B, false),
+            "space" => (0x20, false),
+            "pgup" => (0x21, true),
+            "pgdown" => (0x22, true),
+            "end" => (0x23, true),
+            "home" => (0x24, true),
+            "left" => (0x25, true),
+            "up" => (0x26, true),
+            "right" => (0x27, true),
+            "down" => (0x28, true),
+            "insert" => (0x2D, true),
+            "delete" => (0x2E, true),
+            "printscreen" => (0x2C, true),
+            "win" => (0x5B, true),
+            "numlock" => (0x90, false),
+            "scrolllock" => (0x91, false),
+            _ => return None,
+        };
+        Some((vk, extended))
+    }
+
+    fn parse_action(key: &str) -> Option<Action> {
+        let key = super::normalize_afk_key(key)?;
+        let mouse = match key.as_str() {
+            "lmb" => Some((MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, 0)),
+            "rmb" => Some((MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, 0)),
+            "mmb" => Some((MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, 0)),
+            "mback" => Some((MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, XBUTTON1)),
+            "mfwd" => Some((MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, XBUTTON2)),
+            _ => None,
+        };
+        if let Some((down, up, data)) = mouse {
+            return Some(Action::MouseButton { down, up, data });
+        }
+        if key == "scroll_up" {
+            return Some(Action::Wheel(WHEEL_DELTA));
+        }
+        if key == "scroll_down" {
+            return Some(Action::Wheel(-WHEEL_DELTA));
+        }
+        if let Some((vk, extended)) = named_key(&key) {
+            return Some(Action::Key { vk, extended });
+        }
+        if let Some(rest) = key.strip_prefix('f') {
+            if let Ok(num) = rest.parse::<u32>() {
+                if (1..=12).contains(&num) {
+                    return Some(Action::Key {
+                        vk: 0x70 + (num as u16) - 1,
+                        extended: false,
+                    });
+                }
+            }
+        }
+        if key.chars().count() == 1 {
+            let ch = key.chars().next().unwrap();
+            let translated = unsafe { VkKeyScanW(ch as u16) };
+            if translated != -1 {
+                return Some(Action::Key {
+                    vk: (translated & 0xFF) as u16,
+                    extended: false,
+                });
+            }
+        }
+        None
+    }
+
+    pub fn is_valid_key(key: &str) -> bool {
+        parse_action(key).is_some()
+    }
+
+    fn send_keyboard(vk: u16, key_up: bool, extended: bool) -> bool {
+        unsafe {
+            let scan = MapVirtualKeyW(vk as u32, 0) as u16;
+            let mut flags: KEYBD_EVENT_FLAGS = 0;
+            if key_up {
+                flags |= KEYEVENTF_KEYUP;
+            }
+            if extended {
+                flags |= KEYEVENTF_EXTENDEDKEY;
+            }
+            let w_vk = if scan != 0 {
+                flags |= KEYEVENTF_SCANCODE;
+                0
+            } else {
+                vk
+            };
+            let input = INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: w_vk,
+                        wScan: scan,
+                        dwFlags: flags,
+                        time: 0,
+                        dwExtraInfo: 0,
+                    },
+                },
+            };
+            SendInput(1, &input, std::mem::size_of::<INPUT>() as i32) == 1
+        }
+    }
+
+    fn send_mouse(flags: MOUSE_EVENT_FLAGS, data: u32) -> bool {
+        unsafe {
+            let input = INPUT {
+                r#type: INPUT_MOUSE,
+                Anonymous: INPUT_0 {
+                    mi: MOUSEINPUT {
+                        dx: 0,
+                        dy: 0,
+                        mouseData: data,
+                        dwFlags: flags,
+                        time: 0,
+                        dwExtraInfo: 0,
+                    },
+                },
+            };
+            SendInput(1, &input, std::mem::size_of::<INPUT>() as i32) == 1
+        }
+    }
+
+    fn perform_action(action: Action, press_count: u32, stop: &AtomicBool) -> bool {
+        let total = press_count.max(1);
+        let mut completed = 0;
+        for _ in 0..total {
+            if stop.load(Ordering::SeqCst) {
+                break;
+            }
+            let sent = match action {
+                Action::Key { vk, extended } => {
+                    let down = send_keyboard(vk, false, extended);
+                    std::thread::sleep(Duration::from_millis(200));
+                    let up = send_keyboard(vk, true, extended);
+                    down && up
+                }
+                Action::MouseButton { down, up, data } => {
+                    let d = send_mouse(down, data);
+                    std::thread::sleep(Duration::from_millis(150));
+                    let u = send_mouse(up, data);
+                    d && u
+                }
+                Action::Wheel(delta) => send_mouse(MOUSEEVENTF_WHEEL, delta as u32),
+            };
+            if !sent {
+                return false;
+            }
+            completed += 1;
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        completed == total
+    }
+
+    fn window_title(hwnd: HWND) -> String {
+        unsafe {
+            let len = GetWindowTextLengthW(hwnd);
+            if len <= 0 {
+                return String::new();
+            }
+            let mut buf: Vec<u16> = vec![0; len as usize + 1];
+            let got = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
+            String::from_utf16_lossy(&buf[..got.max(0) as usize])
+        }
+    }
+
+    fn main_window(pid: u32) -> Option<HWND> {
+        unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> i32 {
+            let out = &mut *(lparam as *mut Vec<HWND>);
+            out.push(hwnd);
+            TRUE
+        }
+
+        let mut all: Vec<HWND> = Vec::new();
+        unsafe {
+            EnumWindows(
+                Some(enum_proc),
+                &mut all as *mut Vec<HWND> as LPARAM,
+            );
+        }
+
+        let mut best: Option<(i64, HWND)> = None;
+        for hwnd in all {
+            let mut wpid: u32 = 0;
+            unsafe {
+                GetWindowThreadProcessId(hwnd, &mut wpid);
+            }
+            if wpid != pid {
+                continue;
+            }
+            unsafe {
+                if IsWindowVisible(hwnd) == 0 {
+                    continue;
+                }
+                if !GetWindow(hwnd, GW_OWNER).is_null() {
+                    continue;
+                }
+            }
+            if window_title(hwnd).trim().is_empty() {
+                continue;
+            }
+            let mut rect: RECT = unsafe { std::mem::zeroed() };
+            if unsafe { GetWindowRect(hwnd, &mut rect) } == 0 {
+                continue;
+            }
+            let width = (rect.right - rect.left).max(0) as i64;
+            let height = (rect.bottom - rect.top).max(0) as i64;
+            let area = width * height;
+            if area <= 0 {
+                continue;
+            }
+            if best.map(|(a, _)| area > a).unwrap_or(true) {
+                best = Some((area, hwnd));
+            }
+        }
+        best.map(|(_, hwnd)| hwnd)
+    }
+
+    fn focus_window(hwnd: HWND) -> bool {
+        unsafe {
+            for _ in 0..5 {
+                if IsWindow(hwnd) == 0 {
+                    return false;
+                }
+                let foreground = GetForegroundWindow();
+                if foreground == hwnd {
+                    return true;
+                }
+                let current_thread = GetCurrentThreadId();
+                let target_thread = GetWindowThreadProcessId(hwnd, std::ptr::null_mut());
+                let foreground_thread = if !foreground.is_null() {
+                    GetWindowThreadProcessId(foreground, std::ptr::null_mut())
+                } else {
+                    0
+                };
+                let mut attached: Vec<u32> = Vec::new();
+                for tid in [target_thread, foreground_thread] {
+                    if tid == 0 || tid == current_thread || attached.contains(&tid) {
+                        continue;
+                    }
+                    if AttachThreadInput(current_thread, tid, TRUE) != 0 {
+                        attached.push(tid);
+                    }
+                }
+                BringWindowToTop(hwnd);
+                SetForegroundWindow(hwnd);
+                SetActiveWindow(hwnd);
+                SetFocus(hwnd);
+                for tid in attached {
+                    AttachThreadInput(current_thread, tid, 0);
+                }
+                if GetForegroundWindow() == hwnd {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+        false
+    }
+
+    struct WindowState {
+        hwnd: HWND,
+        placement: Option<WINDOWPLACEMENT>,
+    }
+
+    fn window_placement(hwnd: HWND) -> Option<WINDOWPLACEMENT> {
+        unsafe {
+            let mut placement: WINDOWPLACEMENT = std::mem::zeroed();
+            placement.length = std::mem::size_of::<WINDOWPLACEMENT>() as u32;
+            if GetWindowPlacement(hwnd, &mut placement) != 0 {
+                Some(placement)
+            } else {
+                None
+            }
+        }
+    }
+
+    fn run_pass(action: Action, press_count: u32, stop: &AtomicBool) -> (usize, usize) {
+        let pids: Vec<u32> = super::win::list_roblox_processes()
+            .into_iter()
+            .filter(|p| p.name.eq_ignore_ascii_case("RobloxPlayerBeta.exe"))
+            .map(|p| p.pid)
+            .collect();
+        if pids.is_empty() {
+            return (0, 0);
+        }
+
+        let mut states: Vec<WindowState> = Vec::new();
+        for pid in pids {
+            if let Some(hwnd) = main_window(pid) {
+                let placement = window_placement(hwnd);
+                states.push(WindowState { hwnd, placement });
+            }
+        }
+        if states.is_empty() {
+            return (0, 0);
+        }
+
+        let original = unsafe { GetForegroundWindow() };
+        let total = states.len();
+        let mut ok = 0;
+        for st in &states {
+            if stop.load(Ordering::SeqCst) {
+                break;
+            }
+            unsafe {
+                // Bawa jendela ke depan dulu (pulihkan bila sedang minimize).
+                let show_cmd = match st.placement.as_ref().map(|p| p.showCmd) {
+                    Some(2) => SW_RESTORE,
+                    Some(3) => SW_SHOWMAXIMIZED,
+                    _ => SW_SHOW,
+                };
+                ShowWindow(st.hwnd, show_cmd);
+            }
+            std::thread::sleep(Duration::from_millis(250));
+            if !focus_window(st.hwnd) {
+                continue;
+            }
+            if perform_action(action, press_count, stop) {
+                ok += 1;
+            }
+        }
+
+        // Kembalikan posisi/keadaan jendela seperti semula.
+        for st in &states {
+            unsafe {
+                if IsWindow(st.hwnd) != 0 {
+                    if let Some(placement) = st.placement {
+                        SetWindowPlacement(st.hwnd, &placement);
+                    }
+                }
+            }
+        }
+        // Kembalikan fokus ke jendela yang aktif sebelum aksi.
+        if !original.is_null() && unsafe { IsWindow(original) } != 0 {
+            focus_window(original);
+        }
+
+        (total, ok)
+    }
+
+    fn unix_now() -> u64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+    }
+
+    pub struct Monitor {
+        stop: Arc<AtomicBool>,
+        trigger: Arc<(Mutex<bool>, Condvar)>,
+        last_run: Arc<AtomicU64>,
+        join: Option<JoinHandle<()>>,
+    }
+
+    impl Monitor {
+        pub fn trigger(&self) {
+            let (lock, cvar) = &*self.trigger;
+            if let Ok(mut pending) = lock.lock() {
+                *pending = true;
+                cvar.notify_all();
+            }
+        }
+
+        pub fn last_run(&self) -> u64 {
+            self.last_run.load(Ordering::SeqCst)
+        }
+
+        pub fn stop(mut self) {
+            self.shutdown();
+        }
+
+        fn shutdown(&mut self) {
+            self.stop.store(true, Ordering::SeqCst);
+            self.trigger();
+            if let Some(join) = self.join.take() {
+                let _ = join.join();
+            }
+        }
+    }
+
+    impl Drop for Monitor {
+        fn drop(&mut self) {
+            self.shutdown();
+        }
+    }
+
+    pub fn start(config: AfkConfig) -> Result<Monitor, String> {
+        let action = parse_action(&config.key).ok_or_else(|| "invalid_key".to_string())?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let trigger = Arc::new((Mutex::new(false), Condvar::new()));
+        let last_run = Arc::new(AtomicU64::new(0));
+
+        let stop_flag = stop.clone();
+        let trigger_flag = trigger.clone();
+        let last_run_flag = last_run.clone();
+        let press_count = config.press_count.clamp(1, 10);
+        let interval = Duration::from_secs(config.interval_minutes.clamp(1, 120) as u64 * 60);
+
+        let join = std::thread::spawn(move || {
+            let mut wait = interval;
+            while !stop_flag.load(Ordering::SeqCst) {
+                let (lock, cvar) = &*trigger_flag;
+                let mut pending = match lock.lock() {
+                    Ok(g) => g,
+                    Err(_) => break,
+                };
+                if !*pending {
+                    let (guard, _) = match cvar.wait_timeout(pending, wait) {
+                        Ok(r) => r,
+                        Err(_) => break,
+                    };
+                    pending = guard;
+                }
+                if stop_flag.load(Ordering::SeqCst) {
+                    break;
+                }
+                *pending = false;
+                drop(pending);
+
+                let (total, ok) = run_pass(action, press_count, &stop_flag);
+                if total > 0 {
+                    last_run_flag.store(unix_now(), Ordering::SeqCst);
+                }
+                wait = if total > 0 && ok == total {
+                    interval
+                } else {
+                    RETRY
+                };
+            }
+        });
+
+        Ok(Monitor {
+            stop,
+            trigger,
+            last_run,
+            join: Some(join),
+        })
+    }
+}
+
+#[cfg(not(windows))]
+mod afk {
+    use super::AfkConfig;
+    pub struct Monitor;
+    impl Monitor {
+        pub fn trigger(&self) {}
+        pub fn last_run(&self) -> u64 {
+            0
+        }
+        pub fn stop(self) {}
+    }
+    pub fn is_valid_key(_key: &str) -> bool {
+        false
+    }
+    pub fn start(_config: AfkConfig) -> Result<Monitor, String> {
+        Err("Windows only".into())
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Update: cek GitHub Releases, unduh & jalankan installer
 // ---------------------------------------------------------------------------
 
@@ -644,6 +1225,10 @@ pub struct Settings {
     pub kill_on_enable: bool,
     pub confirm_kill: bool,
     pub always_on_top: bool,
+    pub anti_afk: bool,
+    pub anti_afk_key: String,
+    pub anti_afk_press_count: u32,
+    pub anti_afk_interval: u32,
 }
 
 impl Default for Settings {
@@ -657,6 +1242,10 @@ impl Default for Settings {
             kill_on_enable: true,
             confirm_kill: true,
             always_on_top: false,
+            anti_afk: false,
+            anti_afk_key: "w".into(),
+            anti_afk_press_count: 1,
+            anti_afk_interval: 10,
         }
     }
 }
@@ -676,6 +1265,9 @@ impl Settings {
         if self.method != "default" && self.method != "handle64" {
             self.method = "default".into();
         }
+        self.anti_afk_key = normalize_afk_key(&self.anti_afk_key).unwrap_or_else(|| "w".into());
+        self.anti_afk_press_count = self.anti_afk_press_count.clamp(1, 10);
+        self.anti_afk_interval = self.anti_afk_interval.clamp(1, 120);
         self
     }
 
@@ -713,6 +1305,7 @@ fn settings_path() -> PathBuf {
 struct AppState {
     handles: StdMutex<Vec<isize>>,
     h64_monitor: StdMutex<Option<h64::Monitor>>,
+    afk_monitor: StdMutex<Option<afk::Monitor>>,
     h64_verified: StdMutex<Option<(String, bool)>>,
     update_kind: StdMutex<Option<String>>,
 }
@@ -724,8 +1317,16 @@ fn stop_h64(state: &AppState) {
     }
 }
 
+fn stop_afk(state: &AppState) {
+    let mon = state.afk_monitor.lock().ok().and_then(|mut g| g.take());
+    if let Some(m) = mon {
+        m.stop();
+    }
+}
+
 fn cleanup(state: &AppState) {
     stop_h64(state);
+    stop_afk(state);
     if let Ok(mut h) = state.handles.lock() {
         for x in h.drain(..) {
             win::close_handle(x);
@@ -736,6 +1337,11 @@ fn cleanup(state: &AppState) {
 impl Drop for AppState {
     fn drop(&mut self) {
         if let Ok(mut g) = self.h64_monitor.lock() {
+            if let Some(m) = g.take() {
+                m.stop();
+            }
+        }
+        if let Ok(mut g) = self.afk_monitor.lock() {
             if let Some(m) = g.take() {
                 m.stop();
             }
@@ -821,6 +1427,7 @@ struct Report {
     instances: usize,
     active: bool,
     method: String,
+    anti_afk_running: bool,
 }
 
 fn make_report(state: &AppState, killed: u32, failed: u32) -> Report {
@@ -838,6 +1445,11 @@ fn make_report(state: &AppState, killed: u32, failed: u32) -> Report {
         .iter()
         .filter(|p| p.name.eq_ignore_ascii_case("RobloxPlayerBeta.exe"))
         .count();
+    let anti_afk_running = state
+        .afk_monitor
+        .lock()
+        .map(|m| m.is_some())
+        .unwrap_or(false);
     Report {
         killed,
         failed,
@@ -845,6 +1457,7 @@ fn make_report(state: &AppState, killed: u32, failed: u32) -> Report {
         instances,
         active,
         method: method.to_string(),
+        anti_afk_running,
     }
 }
 
@@ -1054,6 +1667,80 @@ fn disable_multi(state: State<'_, AppState>) -> Result<Report, String> {
     Ok(make_report(&state, 0, 0))
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AfkStatus {
+    running: bool,
+    last_run: u64,
+}
+
+fn afk_status(state: &AppState) -> AfkStatus {
+    match state.afk_monitor.lock() {
+        Ok(g) => match g.as_ref() {
+            Some(monitor) => AfkStatus {
+                running: true,
+                last_run: monitor.last_run(),
+            },
+            None => AfkStatus {
+                running: false,
+                last_run: 0,
+            },
+        },
+        Err(_) => AfkStatus {
+            running: false,
+            last_run: 0,
+        },
+    }
+}
+
+#[tauri::command]
+fn get_anti_afk_status(state: State<'_, AppState>) -> AfkStatus {
+    afk_status(&state)
+}
+
+#[tauri::command]
+fn start_anti_afk(
+    state: State<'_, AppState>,
+    key: String,
+    press_count: u32,
+    interval: u32,
+) -> Result<AfkStatus, String> {
+    if !afk::is_valid_key(&key) {
+        return Err("invalid_key".into());
+    }
+    let config = AfkConfig {
+        key: key.trim().to_lowercase(),
+        press_count: press_count.clamp(1, 10),
+        interval_minutes: interval.clamp(1, 120),
+    };
+    stop_afk(&state);
+    let monitor = afk::start(config)?;
+    if let Ok(mut g) = state.afk_monitor.lock() {
+        *g = Some(monitor);
+    }
+    Ok(afk_status(&state))
+}
+
+#[tauri::command]
+fn stop_anti_afk(state: State<'_, AppState>) -> AfkStatus {
+    stop_afk(&state);
+    afk_status(&state)
+}
+
+#[tauri::command]
+fn trigger_anti_afk(state: State<'_, AppState>) -> bool {
+    match state.afk_monitor.lock() {
+        Ok(g) => match g.as_ref() {
+            Some(monitor) => {
+                monitor.trigger();
+                true
+            }
+            None => false,
+        },
+        Err(_) => false,
+    }
+}
+
 #[tauri::command]
 fn list_processes() -> Vec<ProcInfoOut> {
     win::list_roblox_processes()
@@ -1236,6 +1923,10 @@ pub fn run() {
             disable_multi,
             list_processes,
             kill_all,
+            get_anti_afk_status,
+            start_anti_afk,
+            stop_anti_afk,
+            trigger_anti_afk,
             set_always_on_top,
             open_url,
             check_update,

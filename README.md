@@ -36,6 +36,7 @@ Gratis, tanpa akun, tanpa telemetri — dan tidak ada file game yang diubah.
 - ✅ **Update dalam aplikasi** — auto-check saat dibuka, popup changelog, instalasi single-exe tanpa dialog, tanpa buka browser
 - ✅ **Tema gelap/terang** + warna aksen kustom, jendela frameless
 - ✅ **Dua bahasa** — Indonesia (bawaan) & Inggris
+- ✅ **Anti AFK** — kirim tekanan tombol/aksi mouse berkala ke semua jendela Roblox (tombol, jumlah tekan, dan interval bisa diatur) supaya tidak di-kick karena AFK
 - ✅ **Manajemen proses** — daftar proses Roblox live, tutup semua dengan satu klik
 - ✅ **Ringan & bersih** — Tauri 2 (Rust + WebView2), tanpa Electron, tanpa bundler, tanpa telemetri
 

@@ -36,6 +36,7 @@
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
     <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/><path d="M18 8h1"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
   </svg>
 
   <div id="app">
@@ -184,6 +185,67 @@
                       <span data-i18n="btn.open">Buka Roblox</span>
                     </button>
                   </div>
+                </div>
+              </div>
+
+              <div class="card" id="afkCard">
+                <div class="card-head">
+                  <div class="card-head-main">
+                    <div class="card-title">
+                      <svg class="ic"><use href="#i-clock" /></svg>
+                      <span data-i18n="afk.title">Anti AFK</span>
+                    </div>
+                    <p class="card-desc" data-i18n="afk.desc">Kirim tekanan tombol berkala ke semua jendela Roblox supaya tidak di-kick karena AFK.</p>
+                  </div>
+                  <span id="afkPill" class="badge off">
+                    <i></i>
+                    <span id="afkStatusText" data-i18n="status.off">Nonaktif</span>
+                  </span>
+                </div>
+                <div class="card-body">
+                  <div class="row">
+                    <div class="row-text">
+                      <div class="row-title" data-i18n="afk.enable">Aktifkan Anti AFK</div>
+                      <p class="row-desc" data-i18n="afk.enableDesc">Saat aktif, input dikirim ke tiap jendela Roblox sesuai interval.</p>
+                    </div>
+                    <button id="afkSwitch" class="switch" data-setting="antiAfk" role="switch" type="button"></button>
+                  </div>
+                  <div class="row">
+                    <div class="row-text">
+                      <div class="row-title" data-i18n="afk.key">Tombol aksi</div>
+                      <p class="row-desc" data-i18n="afk.keyDesc">Tombol yang ditekan saat Anti AFK berjalan. Klik lalu tekan tombol pilihanmu.</p>
+                    </div>
+                    <div class="afk-control">
+                      <span id="afkKeyHint" class="afk-info" hidden data-i18n="afk.keyHint">Tekan tombol apa saja…</span>
+                      <button id="afkKeyBtn" class="key-btn mono" type="button">W</button>
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div class="row-text">
+                      <div class="row-title" data-i18n="afk.pressCount">Jumlah tekan</div>
+                      <p class="row-desc" data-i18n="afk.pressCountDesc">Berapa kali tombol ditekan per jendela setiap interval.</p>
+                    </div>
+                    <div class="afk-control">
+                      <input id="afkPressCount" class="num-input" type="number" min="1" max="10" step="1" value="1" />
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div class="row-text">
+                      <div class="row-title" data-i18n="afk.interval">Interval</div>
+                      <p class="row-desc" data-i18n="afk.intervalDesc">Jeda antar aksi Anti AFK, dalam menit.</p>
+                    </div>
+                    <div class="afk-control">
+                      <input id="afkInterval" class="num-input" type="number" min="1" max="120" step="1" value="10" />
+                      <span id="afkIntervalUnit" class="num-unit" data-i18n="afk.intervalUnit">menit</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="card-foot">
+                  <button id="afkTriggerBtn" class="btn outline sm" type="button">
+                    <svg class="ic"><use href="#i-zap" /></svg>
+                    <span data-i18n="afk.trigger">Trigger Sekarang</span>
+                  </button>
+                  <span id="afkInfo" class="afk-info"></span>
                 </div>
               </div>
 

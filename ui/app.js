@@ -138,6 +138,27 @@ const I18N = {
     "toast.downloadFail": "Gagal mengunduh update: {e}",
     "update.noInstaller": "Rilis terbaru tidak punya file installer.",
     "update.changelogEmpty": "Tidak ada catatan perubahan.",
+    "afk.title": "Anti AFK",
+    "afk.desc": "Kirim tekanan tombol berkala ke semua jendela Roblox supaya tidak di-kick karena AFK.",
+    "afk.enable": "Aktifkan Anti AFK",
+    "afk.enableDesc": "Saat aktif, input dikirim ke tiap jendela Roblox sesuai interval.",
+    "afk.key": "Tombol aksi",
+    "afk.keyDesc": "Tombol yang ditekan saat Anti AFK berjalan. Klik lalu tekan tombol pilihanmu.",
+    "afk.keyHint": "Tekan tombol apa saja…",
+    "afk.pressCount": "Jumlah tekan",
+    "afk.pressCountDesc": "Berapa kali tombol ditekan per jendela setiap interval.",
+    "afk.interval": "Interval",
+    "afk.intervalDesc": "Jeda antar aksi Anti AFK, dalam menit.",
+    "afk.intervalUnit": "menit",
+    "afk.trigger": "Trigger Sekarang",
+    "afk.toastOn": "Anti AFK aktif.",
+    "afk.toastOff": "Anti AFK nonaktif.",
+    "afk.toastFail": "Gagal mengaktifkan Anti AFK: {e}",
+    "afk.toastTriggered": "Aksi Anti AFK dikirim ke jendela Roblox.",
+    "afk.toastNotRunning": "Anti AFK belum aktif.",
+    "afk.infoOn": "Berjalan · tiap {m} menit · {key} × {n}",
+    "afk.infoLast": "Terakhir: {time}",
+    "afk.infoOff": "Nonaktif",
     "support.title": "Dukung Kami",
     "support.sub": "via Trakteer",
     "support.tip": "Buka halaman Trakteer untuk support/donasi",
@@ -276,6 +297,27 @@ const I18N = {
     "toast.downloadFail": "Update download failed: {e}",
     "update.noInstaller": "The latest release has no installer file.",
     "update.changelogEmpty": "No changelog available.",
+    "afk.title": "Anti AFK",
+    "afk.desc": "Send periodic key presses to every Roblox window so you are not kicked for being AFK.",
+    "afk.enable": "Enable Anti AFK",
+    "afk.enableDesc": "When on, input is sent to each Roblox window on the chosen interval.",
+    "afk.key": "Action key",
+    "afk.keyDesc": "The key pressed while Anti AFK runs. Click, then press the key you want.",
+    "afk.keyHint": "Press any key…",
+    "afk.pressCount": "Press count",
+    "afk.pressCountDesc": "How many times the key is pressed per window on each interval.",
+    "afk.interval": "Interval",
+    "afk.intervalDesc": "Delay between Anti AFK actions, in minutes.",
+    "afk.intervalUnit": "minutes",
+    "afk.trigger": "Trigger Now",
+    "afk.toastOn": "Anti AFK is on.",
+    "afk.toastOff": "Anti AFK is off.",
+    "afk.toastFail": "Could not turn on Anti AFK: {e}",
+    "afk.toastTriggered": "Anti AFK action sent to Roblox windows.",
+    "afk.toastNotRunning": "Anti AFK is not running.",
+    "afk.infoOn": "Running · every {m} min · {key} × {n}",
+    "afk.infoLast": "Last: {time}",
+    "afk.infoOff": "Inactive",
     "support.title": "Support Us",
     "support.sub": "via Trakteer",
     "support.tip": "Open the Trakteer page to support/donate",
@@ -308,11 +350,19 @@ const state = {
     autoEnable: false,
     killOnEnable: true,
     confirmKill: true,
-    alwaysOnTop: false
+    alwaysOnTop: false,
+    antiAfk: false,
+    antiAfkKey: "w",
+    antiAfkPressCount: 1,
+    antiAfkInterval: 10
   },
   enabled: false,
   activeMethod: "",
   instances: 0,
+  antiAfkRunning: false,
+  afkLastRun: 0,
+  afkRecording: false,
+  afkIgnoreClick: false,
   startupPopover: "",
   openPopover: null,
   h64: { found: false, trusted: false, admin: false },
@@ -401,6 +451,7 @@ function applyLanguage() {
   renderProcesses();
   renderSwitches();
   renderMethod();
+  renderAfk();
 }
 
 function renderCollapseTitle() {
@@ -547,6 +598,90 @@ function renderSwitches() {
   renderPinButton();
 }
 
+const AFK_KEY_LABELS = {
+  space: "Space",
+  enter: "Enter",
+  numpadenter: "Num Enter",
+  tab: "Tab",
+  backspace: "Backspace",
+  shift: "Shift",
+  ctrl: "Ctrl",
+  alt: "Alt",
+  capslock: "CapsLock",
+  esc: "Esc",
+  pgup: "PgUp",
+  pgdown: "PgDown",
+  end: "End",
+  home: "Home",
+  left: "←",
+  up: "↑",
+  right: "→",
+  down: "↓",
+  insert: "Insert",
+  delete: "Delete",
+  win: "Win",
+  numlock: "NumLock",
+  scrolllock: "ScrollLock",
+  pause: "Pause",
+  printscreen: "Print Screen",
+  lmb: "LMB",
+  rmb: "RMB",
+  mmb: "MMB",
+  mback: "Mouse Back",
+  mfwd: "Mouse Forward",
+  scroll_up: "Scroll ↑",
+  scroll_down: "Scroll ↓"
+};
+
+function afkKeyLabel(key) {
+  const k = String(key || "w").toLowerCase();
+  return AFK_KEY_LABELS[k] || k.toUpperCase();
+}
+
+function renderAfk() {
+  const running = Boolean(state.antiAfkRunning);
+  const pill = $("#afkPill");
+  pill.classList.toggle("on", running);
+  pill.classList.toggle("off", !running);
+  $("#afkStatusText").textContent = running ? t("status.on") : t("status.off");
+  if (!state.afkRecording) {
+    $("#afkKeyBtn").textContent = afkKeyLabel(state.settings.antiAfkKey);
+    $("#afkKeyHint").hidden = true;
+    $("#afkKeyBtn").classList.remove("recording");
+  }
+  const pressInput = $("#afkPressCount");
+  if (document.activeElement !== pressInput) {
+    pressInput.value = String(state.settings.antiAfkPressCount);
+  }
+  const intervalInput = $("#afkInterval");
+  if (document.activeElement !== intervalInput) {
+    intervalInput.value = String(state.settings.antiAfkInterval);
+  }
+  $("#afkIntervalUnit").textContent = t("afk.intervalUnit");
+  $("#afkTriggerBtn").disabled = !running;
+  const info = $("#afkInfo");
+  if (running) {
+    let text = t("afk.infoOn", {
+      m: state.settings.antiAfkInterval,
+      key: afkKeyLabel(state.settings.antiAfkKey),
+      n: state.settings.antiAfkPressCount
+    });
+    if (state.afkLastRun) {
+      const time = new Date(state.afkLastRun * 1000).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+      text += " · " + t("afk.infoLast", { time });
+    }
+    info.textContent = text;
+    info.classList.add("on");
+  } else {
+    info.textContent = t("afk.infoOff");
+    info.classList.remove("on");
+  }
+}
+
 function renderAbout() {
   const a = state.about;
   const version = a.version || "";
@@ -611,7 +746,11 @@ function saveSettings() {
 
 async function refresh() {
   try {
-    const [procs, status] = await Promise.all([invoke("list_processes"), invoke("get_status")]);
+    const [procs, status, afk] = await Promise.all([
+      invoke("list_processes"),
+      invoke("get_status"),
+      invoke("get_anti_afk_status").catch(() => null)
+    ]);
     state.processes = procs || [];
     const on = Boolean(status && (status.active || status.held === 2));
     const method = (status && status.method) || "";
@@ -623,6 +762,15 @@ async function refresh() {
       state.activeMethod = method;
       state.instances = count;
       renderStatus();
+    }
+    const afkRunning = afk !== null && afk !== undefined
+      ? Boolean(afk.running)
+      : Boolean(status && status.antiAfkRunning);
+    const afkLast = afk && afk.lastRun ? Number(afk.lastRun) : 0;
+    if (afkRunning !== state.antiAfkRunning || afkLast !== state.afkLastRun) {
+      state.antiAfkRunning = afkRunning;
+      state.afkLastRun = afkLast;
+      renderAfk();
     }
     renderProcesses();
   } catch (e) {
@@ -718,6 +866,127 @@ function toggleMulti() {
     return;
   }
   enableMulti();
+}
+
+async function startAntiAfk(silent) {
+  const key = String(state.settings.antiAfkKey || "w").toLowerCase();
+  const pressCount = Math.min(10, Math.max(1, parseInt(state.settings.antiAfkPressCount, 10) || 1));
+  const interval = Math.min(120, Math.max(1, parseInt(state.settings.antiAfkInterval, 10) || 10));
+  try {
+    const status = await invoke("start_anti_afk", { key, pressCount, interval });
+    state.antiAfkRunning = Boolean(status && status.running);
+    state.afkLastRun = status && status.lastRun ? Number(status.lastRun) : 0;
+    renderAfk();
+    if (!silent) toast(t("afk.toastOn"), "success");
+    return true;
+  } catch (e) {
+    state.antiAfkRunning = false;
+    renderAfk();
+    if (!silent) toast(t("afk.toastFail", { e: String(e) }), "error");
+    return false;
+  }
+}
+
+async function stopAntiAfk(silent) {
+  try {
+    const status = await invoke("stop_anti_afk");
+    state.antiAfkRunning = Boolean(status && status.running);
+    state.afkLastRun = status && status.lastRun ? Number(status.lastRun) : 0;
+  } catch (e) {
+    state.antiAfkRunning = false;
+  }
+  renderAfk();
+  if (!silent) toast(t("afk.toastOff"), "info");
+}
+
+async function triggerAntiAfk() {
+  try {
+    const ok = await invoke("trigger_anti_afk");
+    toast(t(ok ? "afk.toastTriggered" : "afk.toastNotRunning"), ok ? "success" : "warn");
+  } catch (e) {
+    toast(String(e), "error");
+  }
+}
+
+async function toggleAntiAfk() {
+  if (state.settings.antiAfk) {
+    state.settings.antiAfk = false;
+    renderSwitches();
+    renderAfk();
+    saveSettings();
+    await stopAntiAfk(false);
+  } else {
+    const ok = await startAntiAfk(false);
+    state.settings.antiAfk = ok;
+    renderSwitches();
+    renderAfk();
+    saveSettings();
+  }
+}
+
+function setAfkKey(token) {
+  state.settings.antiAfkKey = String(token).toLowerCase();
+  renderAfk();
+  saveSettings();
+  if (state.antiAfkRunning) startAntiAfk(true);
+}
+
+function afkTokenFromKeyEvent(e) {
+  const key = e.key;
+  if (!key) return null;
+  if (key === " ") return "space";
+  const named = {
+    Enter: "enter",
+    Tab: "tab",
+    Backspace: "backspace",
+    Escape: "esc",
+    Shift: "shift",
+    Control: "ctrl",
+    Alt: "alt",
+    CapsLock: "capslock",
+    PageUp: "pgup",
+    PageDown: "pgdown",
+    End: "end",
+    Home: "home",
+    Insert: "insert",
+    Delete: "delete",
+    ArrowLeft: "left",
+    ArrowUp: "up",
+    ArrowRight: "right",
+    ArrowDown: "down",
+    Pause: "pause",
+    PrintScreen: "printscreen"
+  };
+  if (named[key]) return named[key];
+  if (/^[fF]([1-9]|1[0-2])$/.test(key)) return key.toLowerCase();
+  if (key.length === 1 && /[\x21-\x7e]/.test(key)) return key.toLowerCase();
+  return null;
+}
+
+function startAfkRecording() {
+  if (state.afkRecording) return;
+  state.afkRecording = true;
+  const btn = $("#afkKeyBtn");
+  btn.classList.add("recording");
+  btn.textContent = "…";
+  $("#afkKeyHint").hidden = false;
+}
+
+function finishAfkRecording(token) {
+  state.afkRecording = false;
+  state.afkIgnoreClick = true;
+  setTimeout(() => {
+    state.afkIgnoreClick = false;
+  }, 60);
+  $("#afkKeyBtn").classList.remove("recording");
+  $("#afkKeyHint").hidden = true;
+  if (token) setAfkKey(token);
+  else renderAfk();
+}
+
+function cancelAfkRecording() {
+  state.afkRecording = false;
+  renderAfk();
 }
 
 async function killAllProcesses() {
@@ -1045,6 +1314,10 @@ function bindEvents() {
   $$(".switch").forEach((sw) => {
     sw.addEventListener("click", async () => {
       const key = sw.dataset.setting;
+      if (key === "antiAfk") {
+        toggleAntiAfk();
+        return;
+      }
       state.settings[key] = !state.settings[key];
       renderSwitches();
       saveSettings();
@@ -1052,6 +1325,78 @@ function bindEvents() {
         await setAlwaysOnTop(state.settings.alwaysOnTop);
       }
     });
+  });
+
+  // Anti AFK
+  const afkKeyBtn = $("#afkKeyBtn");
+  afkKeyBtn.addEventListener("click", () => {
+    if (state.afkIgnoreClick) {
+      state.afkIgnoreClick = false;
+      return;
+    }
+    if (state.afkRecording) return;
+    startAfkRecording();
+  });
+  afkKeyBtn.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+  });
+  afkKeyBtn.addEventListener(
+    "wheel",
+    (e) => {
+      if (!state.afkRecording) return;
+      e.preventDefault();
+      finishAfkRecording(e.deltaY < 0 ? "scroll_up" : "scroll_down");
+    },
+    { passive: false }
+  );
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (!state.afkRecording) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") {
+        cancelAfkRecording();
+        return;
+      }
+      const token = afkTokenFromKeyEvent(e);
+      if (token) finishAfkRecording(token);
+    },
+    true
+  );
+  document.addEventListener(
+    "mousedown",
+    (e) => {
+      if (!state.afkRecording) return;
+      if (e.target !== afkKeyBtn) {
+        cancelAfkRecording();
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      const map = { 0: "lmb", 1: "mmb", 2: "rmb" };
+      if (map[e.button]) finishAfkRecording(map[e.button]);
+    },
+    true
+  );
+  $("#afkTriggerBtn").addEventListener("click", triggerAntiAfk);
+  $("#afkPressCount").addEventListener("change", (e) => {
+    const raw = parseInt(e.target.value, 10);
+    const val = Number.isFinite(raw) ? Math.min(10, Math.max(1, raw)) : state.settings.antiAfkPressCount;
+    state.settings.antiAfkPressCount = val;
+    e.target.value = String(val);
+    renderAfk();
+    saveSettings();
+    if (state.antiAfkRunning) startAntiAfk(true);
+  });
+  $("#afkInterval").addEventListener("change", (e) => {
+    const raw = parseInt(e.target.value, 10);
+    const val = Number.isFinite(raw) ? Math.min(120, Math.max(1, raw)) : state.settings.antiAfkInterval;
+    state.settings.antiAfkInterval = val;
+    e.target.value = String(val);
+    renderAfk();
+    saveSettings();
+    if (state.antiAfkRunning) startAntiAfk(true);
   });
 
   // Tautan di halaman Tentang
@@ -1105,6 +1450,7 @@ async function init() {
   applyAccent();
   applyLanguage();
   renderSwitches();
+  renderAfk();
   renderAbout();
   resetConfirmKill();
   showPage(state.page);
@@ -1160,6 +1506,10 @@ async function init() {
 
   if (state.settings.autoEnable && !state.enabled) {
     enableMulti();
+  }
+
+  if (state.settings.antiAfk && !state.antiAfkRunning) {
+    await startAntiAfk(true);
   }
 }
 

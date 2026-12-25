@@ -1338,6 +1338,89 @@ button {
 }
 
 /* ---------------------------------------------------------------------------
+   Anti AFK
+--------------------------------------------------------------------------- */
+
+.afk-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.key-btn {
+  min-width: 72px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.key-btn:hover {
+  border-color: var(--border-strong);
+}
+
+.key-btn.recording {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--bg-base));
+  animation: afkPulse 900ms ease-in-out infinite;
+}
+
+@keyframes afkPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+.num-input {
+  width: 76px;
+  height: 30px;
+  padding: 0 8px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-primary);
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  outline: none;
+}
+
+.num-input:hover {
+  border-color: var(--border-strong);
+}
+
+.num-input:focus {
+  border-color: var(--primary);
+}
+
+.num-unit {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.afk-info {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.afk-info.on {
+  color: var(--signal-live);
+}
+
+/* ---------------------------------------------------------------------------
    Tentang
 --------------------------------------------------------------------------- */
 

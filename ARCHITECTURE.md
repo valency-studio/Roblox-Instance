@@ -18,6 +18,7 @@ Dokumen ini menjelaskan bagaimana aplikasi bekerja dari dalam: modul Rust, IPC, 
 │                                                                 │
 │  mod win   → Win32: snapshot proses, terminate, mutex, admin    │
 │  mod h64   → handle64.exe: verifikasi, unduh, monitor thread    │
+│  mod afk   → Anti AFK: thread latar + SendInput ke jendela      │
 │  Settings  → %APPDATA%\Roblox-Multi\tauri-settings.json         │
 │  AppState  → handle mutex + monitor + cache verifikasi tanda   │
 └─────────────────────────────────────────────────────────────────┘
@@ -52,6 +53,19 @@ Prinsip desain:
   3. `parse_singleton_handles()` memfilter output baris yang berisi `ROBLOX_singletonEvent` / `ROBLOX_singletonMutex`, lalu `handle64 -c <handle> -y` menutup handle tersebut.
 - `Monitor` punya flag `stop: AtomicBool` dan `current_pid: AtomicU32`; `stop()`/`Drop` selalu mematikan child process handle64 yang sedang berjalan.
 
+### `mod afk` — Anti AFK
+
+Terinspirasi dari panel Anti-AFK milik [RobloxAccountManager](https://github.com/evanovar/RobloxAccountManager), diimplementasikan native dengan `windows-sys 0.59`.
+
+- Tombol aksi yang didukung (`normalize_afk_key` + `parse_action`): huruf/angka/simbol tunggal ASCII (via `VkKeyScanW`), `F1`–`F12`, tombol khusus (`space`, `enter`, `numpadenter`, `tab`, `backspace`, `shift`, `ctrl`, `alt`, `capslock`, `esc`, `pgup`, `pgdown`, `end`, `home`, `left/up/right/down`, `insert`, `delete`, `win`, `numlock`, `scrolllock`, `pause`, `printscreen`), dan aksi mouse (`lmb`, `rmb`, `mmb`, `mback`, `mfwd`, `scroll_up`, `scroll_down`).
+- `Monitor` — thread latar dengan flag `stop`, `Condvar` untuk trigger manual, dan `last_run` (Unix detik). Setiap `interval` menit (atau 15 detik bila ada yang gagal / tidak ada Roblox):
+  1. Cari proses `RobloxPlayerBeta.exe` (`win::list_roblox_processes`).
+  2. Pilih jendela utama tiap PID lewat `EnumWindows` (visible, tanpa owner, punya judul, area terbesar).
+  3. Simpan `WINDOWPLACEMENT`, tampilkan/pulihkan jendela, fokuskan (`AttachThreadInput` + `BringWindowToTop`/`SetForegroundWindow`/`SetActiveWindow`/`SetFocus`, retry 5×).
+  4. Kirim input lewat `SendInput` (`KEYEVENTF_SCANCODE` dari `MapVirtualKeyW`, atau event mouse) sebanyak `pressCount` kali (jeda ~200 ms turun/naik tombol).
+  5. Kembalikan `WINDOWPLACEMENT` semua jendela dan fokus jendela sebelumnya.
+- `AfkConfig { key, press_count, interval_minutes }`; nilai diklem: `press_count` 1–10, `interval_minutes` 1–120.
+
 ### `mod updater` — Update dalam aplikasi
 
 - `fetch_latest()` — PowerShell `Invoke-RestMethod` ke `https://api.github.com/repos/valency-studio/Roblox-Instance/releases/latest`; memilih aset **`Roblox Multi Instance.exe`** (single exe, prioritas) atau fallback `-setup.exe`/`.exe` apa pun, dan mengembalikan `(versi, changelog, urlUnduh)` sebagai JSON.
@@ -63,13 +77,13 @@ Prinsip desain:
 
 ### Pengaturan (`Settings`)
 
-- Field: `mode` (dark/light), `accent` (`#rrggbb`), `lang` (id/en), `method` (default/handle64), `autoEnable`, `killOnEnable`, `confirmKill`, `alwaysOnTop`.
+- Field: `mode` (dark/light), `accent` (`#rrggbb`), `lang` (id/en), `method` (default/handle64), `autoEnable`, `killOnEnable`, `confirmKill`, `alwaysOnTop`, `antiAfk`, `antiAfkKey` (default `w`), `antiAfkPressCount` (1–10, default 1), `antiAfkInterval` (1–120 menit, default 10).
 - `sanitize()` memaksa nilai legal sebelum load/save — file settings yang rusak/korup selalu jatuh ke default.
 - Lokasi: `%APPDATA%\Roblox-Multi\tauri-settings.json`.
 
 ### `AppState` & siklus hidup
 
-- Memegang: `handles` (handle mutex metode Default), `h64_monitor`, `h64_verified` (cache verifikasi tanda tangan, di-key path+ukuran+mtime file).
+- Memegang: `handles` (handle mutex metode Default), `h64_monitor`, `afk_monitor`, `h64_verified` (cache verifikasi tanda tangan, di-key path+ukuran+mtime file), `update_kind`.
 - `cleanup()` dipanggil saat `RunEvent::ExitRequested`/`Exit` dan saat `disable_multi`: hentikan monitor, tutup semua handle mutex.
 
 ### Argumen startup (CLI)
@@ -89,10 +103,14 @@ Diparse sekali saat boot (`parse_startup`), diutamakan di atas settings tersimpa
 | `get_app_version`, `get_runtime_info` | Info untuk halaman Tentang |
 | `window_action` | `minimize` / `close` / `drag` (jendela frameless) |
 | `get_settings`, `save_settings` | Muat/simpan pengaturan (dengan `sanitize`) |
-| `get_status` | Laporan status: `active`, `held`, `instances`, `method`, `killed/failed` |
+| `get_status` | Laporan status: `active`, `held`, `instances`, `method`, `killed/failed`, `antiAfkRunning` |
 | `enable_multi(method, kill)` | Mulai metode terpilih (lihat alur di bawah) |
 | `disable_multi` | Bersihkan mutex + hentikan monitor |
 | `list_processes`, `kill_all` | Manajemen proses Roblox |
+| `get_anti_afk_status` | Status Anti AFK: `running`, `lastRun` (Unix detik) |
+| `start_anti_afk(key, pressCount, interval)` | Mulai/ulang monitor Anti AFK (validasi tombol, klem nilai); error `invalid_key` bila tombol tidak didukung |
+| `stop_anti_afk` | Hentikan monitor Anti AFK |
+| `trigger_anti_afk` | Kirim aksi Anti AFK sekarang tanpa menunggu interval |
 | `get_handle64_info`, `download_handle64` | Status & unduhan handle64.exe |
 | `set_always_on_top` | Pin jendela |
 | `check_update` | Ambil rilis terbaru GitHub, bandingkan versi, kembalikan `UpdateInfo` (`current`, `latest`, `available`, `changelog`, `downloadUrl`) |
@@ -100,7 +118,7 @@ Diparse sekali saat boot (`parse_startup`), diutamakan di atas settings tersimpa
 | `install_update` | exe: tukar file lalu jalankan ulang aplikasi; installer: silent `/S`. Selalu `cleanup` + keluar |
 | `open_url` | **Allowlist ketat:** hanya `https://www.roblox.com`, `https://wearedevs.net`, dan `https://trakteer.id` |
 
-Kode error yang dikenali UI: `admin_required`, `handle64_missing`, `handle64_untrusted`.
+Kode error yang dikenali UI: `admin_required`, `handle64_missing`, `handle64_untrusted`, `invalid_key`.
 
 ## Alur Metode
 
@@ -130,9 +148,10 @@ enable_multi("handle64")
 - **`index.html`** — satu dokumen: sprite ikon SVG (`<symbol>`), sidebar navigasi, dan tiga `<section class="view">`: `#page-home`, `#page-settings`, `#page-about`. Jendela frameless dengan tombol sendiri (minimize/pin/close) lewat `window_action`.
 - **`app.js`** — vanilla JS, tanpa dependensi:
   - `I18N` — kamus string `id` (bawaan) dan `en`; elemen ditandai `data-i18n` / `data-i18n-title`. **String baru wajib ditambahkan ke kedua bahasa.**
-  - `state` tunggal (settings, enabled, instances, page, update, …) + fungsi render (`renderStatus`, `renderMethod`, `renderProcesses`, dst.).
+  - `state` tunggal (settings, enabled, instances, page, update, …) + fungsi render (`renderStatus`, `renderMethod`, `renderProcesses`, `renderAfk`, dst.).
+  - Anti AFK: kartu `#afkCard` di Beranda — switch on/off (`toggleAntiAfk`), perekam tombol/aksi mouse (`startAfkRecording`/`afkTokenFromKeyEvent`, klik lalu tekan tombol atau klik/scroll di tombol tombol aksi), input `pressCount` (1–10) & `interval` (1–120 menit), tombol *Trigger Sekarang*, dan status berjalan + waktu terakhir aksi. Saat settings `antiAfk` aktif, `init()` otomatis memanggil `start_anti_afk`. Perubahan tombol/jumlah/interval saat berjalan langsung me-restart monitor.
   - Update: `checkUpdate(manual)` → `showUpdateModal(info)` (popup `#updateModal` + changelog markdown-ringan via `renderChangelogLight`) → `doUpdate()` unduh lalu `install_update`. Auto-check diam-diam ~2,5 detik setelah boot; tombol manual di halaman Tentang.
-  - `init()` pada `DOMContentLoaded`: muat settings → timpa argumen startup → render → `refresh()` tiap **2 detik** (proses + status) → auto-check update → aktifkan otomatis bila `autoEnable`.
+  - `init()` pada `DOMContentLoaded`: muat settings → timpa argumen startup → render → `refresh()` tiap **2 detik** (proses + status + status Anti AFK) → auto-check update → aktifkan otomatis bila `autoEnable` → mulai Anti AFK bila `antiAfk`.
   - Semua komunikasi backend lewat `invoke()`.
 - **`style.css`** — tema lewat CSS variables; `applyMode()`/`applyAccent()` menyuntikkan mode dan warna aksen; kontras teks aksen dihitung dengan `luminance()`; modal update memakai overlay `.update-overlay` (z-index di atas popover).
 
