@@ -42,7 +42,7 @@ Prinsip desain:
 | Fungsi | Win32 API | Kegunaan |
 |---|---|---|
 | `list_roblox_processes()` | `CreateToolhelp32Snapshot` + `Process32FirstW/NextW` | Mencari proses `RobloxPlayerBeta.exe`, `RobloxCrashHandler.exe`, `RobloxPlayerLauncher.exe` |
-| `kill_all_roblox()` / `terminate_pid()` | `OpenProcess(PROCESS_TERMINATE)` + `TerminateProcess` | Menutup proses Roblox |
+| `force_close_roblox(timeout)` / `terminate_pid()` | `OpenProcess(PROCESS_TERMINATE)` + `TerminateProcess`, diulang sampai tidak ada proses tersisa | Menutup paksa semua proses Roblox dan menunggu sampai benar-benar berhenti |
 | `create_named_mutex()` / `close_handle()` | `CreateMutexW` / `CloseHandle` | Metode Default |
 | `is_admin()` | `CheckTokenMembership` (SID Admin 32+544) | Gerbang metode Handle64 |
 
@@ -87,7 +87,7 @@ Terinspirasi dari panel Anti-AFK milik [RobloxAccountManager](https://github.com
 
 ### Pengaturan (`Settings`)
 
-- Field: `mode` (dark/light), `accent` (`#rrggbb`), `lang` (id/en), `method` (default/handle64), `autoEnable`, `killOnEnable`, `confirmKill`, `alwaysOnTop`, `antiAfk`, `antiAfkKey` (default `w`), `antiAfkPressCount` (1–10, default 1), `antiAfkInterval` (1–120 menit, default 10).
+- Field: `mode` (dark/light), `accent` (`#rrggbb`), `lang` (id/en), `method` (default/handle64), `autoEnable`, `confirmKill`, `alwaysOnTop`, `antiAfk`, `antiAfkKey` (default `w`), `antiAfkPressCount` (1–10, default 1), `antiAfkInterval` (1–120 menit, default 10). Kunci lama `killOnEnable` sudah dihapus (diabaikan saat memuat file lama) karena Roblox selalu ditutup dulu saat mengaktifkan.
 - `sanitize()` memaksa nilai legal sebelum load/save — file settings yang rusak/korup selalu jatuh ke default.
 - Lokasi: `%APPDATA%\Roblox-Multi\tauri-settings.json`. Disimpan secara atomik (tulis `tauri-settings.json.tmp` lalu rename) agar penulisan yang terputus tidak merusak file.
 
@@ -115,9 +115,9 @@ Diparse sekali saat boot (`parse_startup`), diutamakan di atas settings tersimpa
 | `window_action` | `minimize` / `close` / `drag` (jendela frameless) |
 | `get_settings`, `save_settings` | Muat/simpan pengaturan (dengan `sanitize`) |
 | `get_status` | Laporan status: `active`, `held`, `instances`, `method`, `killed/failed`, `antiAfkRunning`, dan `processes` (`[{pid, name}]` — satu snapshot proses per polling) |
-| `enable_multi(method, kill)` | Mulai metode terpilih (async, lihat alur di bawah) |
+| `enable_multi(method)` | Tutup paksa semua Roblox lalu mulai metode terpilih (async, lihat alur di bawah) |
 | `disable_multi` | Bersihkan mutex + hentikan monitor Handle64 saja (Anti AFK tetap berjalan) |
-| `list_processes`, `kill_all` | Manajemen proses Roblox |
+| `list_processes`, `kill_all` | Manajemen proses Roblox (proses ditutup paksa sampai benar-benar berhenti) |
 | `get_anti_afk_status` | Status Anti AFK: `running`, `lastRun` (Unix detik) |
 | `start_anti_afk(key, pressCount, interval)` | Mulai/ulang monitor Anti AFK (async; validasi tombol, klem nilai); error `invalid_key` bila tombol tidak didukung |
 | `stop_anti_afk` | Hentikan monitor Anti AFK (async) |
@@ -130,17 +130,22 @@ Diparse sekali saat boot (`parse_startup`), diutamakan di atas settings tersimpa
 | `install_update` | Validasi ulang payload, baru `cleanup`; exe: tukar file lalu jalankan ulang aplikasi; installer: silent `/S`. Lalu keluar |
 | `open_url` | **Allowlist ketat (parsing URL, bukan prefix):** HTTPS, tanpa userinfo/port, host tepat `www.roblox.com`, `wearedevs.net`, atau `trakteer.id`; dibuka lewat `ShellExecuteW` |
 
-Kode error yang dikenali UI: `admin_required`, `handle64_missing`, `handle64_untrusted`, `invalid_key`.
+Kode error yang dikenali UI: `admin_required`, `handle64_missing`, `handle64_untrusted`, `invalid_key`, `roblox_close_failed` (diikuti `:jumlah` proses yang tersisa).
 
 ## Alur Metode
+
+Kedua metode selalu diawali dengan **force close semua proses Roblox**. `TerminateProcess` bersifat asinkron: objek `ROBLOX_singletonEvent` milik Roblox tetap ada sampai proses benar-benar berhenti, dan membuat mutex `ROBLOX_singletonEvent` saat objek Event itu masih ada gagal dengan `ERROR_INVALID_HANDLE` ("The handle is invalid"). Karena itu `win::force_close_roblox(timeout 8 detik)` terus menutup ulang dan memeriksa daftar proses sampai kosong sebelum objek singleton dibuat.
 
 ### Default (mutex)
 
 ```
 enable_multi("default")
-  → (opsional) kill_all_roblox()
+  → validasi metode
+  → force_close_roblox()      → semua Roblox ditutup & ditunggu sampai hilang
+                                  (error "roblox_close_failed:<n>" bila masih ada)
   → create_named_mutex("ROBLOX_singletonMutex")
-  → create_named_mutex("ROBLOX_singletonEvent")   ← jika gagal, handle yang sudah dibuat ditutup lagi
+  → create_named_mutex("ROBLOX_singletonEvent")   ← jika gagal, handle yang sudah dibuat ditutup lagi,
+                                                     Roblox ditutup ulang & ditunggu, coba lagi (maks 4×)
   → handle disimpan di AppState.handles; selama aplikasi hidup, Roblox mengira sudah ada instance
 ```
 
@@ -151,7 +156,7 @@ enable_multi("handle64")
   → cek is_admin()            → error "admin_required"
   → cek find_handle64()       → error "handle64_missing"
   → verify_fresh() tanda tangan Microsoft → error "handle64_untrusted"
-  → (opsional) kill_all_roblox()
+  → force_close_roblox()      → semua Roblox ditutup & ditunggu sampai hilang
   → h64::start_monitor(exe)   ← thread latar menutup singleton handle setiap proses
 ```
 

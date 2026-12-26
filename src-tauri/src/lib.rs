@@ -13,6 +13,11 @@ const APP_DIR_NAME: &str = "Roblox-Multi";
 const LOG_FILE_NAME: &str = "app.log";
 const LOG_MAX_BYTES: u64 = 512 * 1024;
 const APP_EXE_NAME: &str = "Roblox Multi Instance.exe";
+/// How long we wait for Roblox processes to fully exit after termination.
+const ROBLOX_CLOSE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(8);
+/// How many times we retry creating the singleton mutexes while Roblox may
+/// still be finishing its shutdown.
+const MUTEX_CREATE_ATTEMPTS: u32 = 4;
 
 fn app_data_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA")
@@ -280,26 +285,39 @@ mod win {
         out
     }
 
-    pub fn kill_all_roblox() -> (u32, u32) {
-        let mut killed = 0;
-        let mut failed = 0;
-        for p in list_roblox_processes() {
-            unsafe {
-                let h = OpenProcess(PROCESS_TERMINATE, 0, p.pid);
-                if h.is_null() {
-                    failed += 1;
-                    continue;
-                }
-                let ok = TerminateProcess(h, 1);
-                CloseHandle(h);
-                if ok != 0 {
-                    killed += 1;
-                } else {
-                    failed += 1;
+    /// Force-close every tracked Roblox process and wait until none remain.
+    ///
+    /// `TerminateProcess` is asynchronous: the target's handles (including the
+    /// `ROBLOX_singletonEvent` event and `ROBLOX_singletonMutex` mutex) stay
+    /// alive until the process has fully exited. Creating our own singleton
+    /// objects while Roblox is still tearing down fails with
+    /// `ERROR_INVALID_HANDLE` ("The handle is invalid") because the name is
+    /// already taken by Roblox's event object. So we keep terminating and
+    /// re-listing until the snapshot is empty or `timeout` expires.
+    ///
+    /// Returns `(unique processes terminated, processes still running)`.
+    pub fn force_close_roblox(timeout: std::time::Duration) -> (u32, u32) {
+        use std::collections::HashSet;
+        use std::time::Instant;
+
+        let deadline = Instant::now() + timeout;
+        let mut terminated: HashSet<u32> = HashSet::new();
+        loop {
+            let procs = list_roblox_processes();
+            if procs.is_empty() {
+                return (terminated.len() as u32, 0);
+            }
+            for p in &procs {
+                if terminate_pid(p.pid) {
+                    terminated.insert(p.pid);
                 }
             }
+            if Instant::now() >= deadline {
+                let remaining = list_roblox_processes().len() as u32;
+                return (terminated.len() as u32, remaining);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
         }
-        (killed, failed)
     }
 
     pub fn terminate_pid(pid: u32) -> bool {
@@ -327,7 +345,7 @@ mod win {
     pub fn list_roblox_processes() -> Vec<ProcInfo> {
         Vec::new()
     }
-    pub fn kill_all_roblox() -> (u32, u32) {
+    pub fn force_close_roblox(_timeout: std::time::Duration) -> (u32, u32) {
         (0, 0)
     }
     pub fn terminate_pid(_pid: u32) -> bool {
@@ -1687,7 +1705,6 @@ pub struct Settings {
     pub lang: String,
     pub method: String,
     pub auto_enable: bool,
-    pub kill_on_enable: bool,
     pub confirm_kill: bool,
     pub always_on_top: bool,
     pub anti_afk: bool,
@@ -1704,7 +1721,6 @@ impl Default for Settings {
             lang: "id".into(),
             method: "default".into(),
             auto_enable: false,
-            kill_on_enable: true,
             confirm_kill: true,
             always_on_top: false,
             anti_afk: false,
@@ -2110,12 +2126,31 @@ async fn download_handle64(app: tauri::AppHandle) -> Result<Handle64Info, String
     .map_err(|e| e.to_string())?
 }
 
-fn enable_multi_blocking(state: &AppState, method: String, kill: bool) -> Result<Report, String> {
+/// Force-close every running Roblox process and wait until they are gone.
+/// Returns the number of closed processes, or an error code
+/// `roblox_close_failed:<remaining>` when some processes could not be closed.
+fn close_roblox_before_enable() -> Result<u32, String> {
+    let (killed, remaining) = win::force_close_roblox(ROBLOX_CLOSE_TIMEOUT);
+    if remaining > 0 {
+        log_event(&format!(
+            "force close Roblox incomplete: {killed} closed, {remaining} remaining"
+        ));
+        return Err(format!("roblox_close_failed:{remaining}"));
+    }
+    if killed > 0 {
+        log_event(&format!("force closed {killed} Roblox process(es)"));
+    }
+    Ok(killed)
+}
+
+fn enable_multi_blocking(state: &AppState, method: String) -> Result<Report, String> {
     if h64_running(state) || held_count(state) == MUTEXES.len() {
         return Ok(make_report(state, 0, 0));
     }
 
-    if method == "handle64" {
+    // Validate the chosen method *before* closing Roblox so a method that
+    // cannot start does not needlessly kill the user's running game.
+    let h64_exe = if method == "handle64" {
         if !win::is_admin() {
             log_event("enable_multi(handle64) rejected: admin_required");
             return Err("admin_required".into());
@@ -2131,51 +2166,91 @@ fn enable_multi_blocking(state: &AppState, method: String, kill: bool) -> Result
             log_event("enable_multi(handle64) rejected: handle64_untrusted");
             return Err("handle64_untrusted".into());
         }
-        let (killed, failed) = if kill { win::kill_all_roblox() } else { (0, 0) };
+        Some(exe)
+    } else {
+        None
+    };
+
+    // Always force close every running Roblox process first and wait until it
+    // is fully gone, so its singleton objects no longer conflict with ours.
+    let killed = close_roblox_before_enable()?;
+
+    if let Some(exe) = h64_exe {
         let monitor = h64::start_monitor(exe);
         stop_h64(state);
         if let Ok(mut m) = state.h64_monitor.lock() {
             *m = Some(monitor);
         }
-        log_event("multi-instance enabled (handle64)");
-        return Ok(make_report(state, killed, failed));
+        log_event(&format!(
+            "multi-instance enabled (handle64), closed {killed} Roblox process(es)"
+        ));
+        return Ok(make_report(state, killed, 0));
     }
 
-    let mut handles = state.handles.lock().map_err(|e| e.to_string())?;
-    if handles.len() == MUTEXES.len() {
-        return Ok(make_report(state, 0, 0));
+    if held_count(state) == MUTEXES.len() {
+        return Ok(make_report(state, killed, 0));
     }
-    let (killed, failed) = if kill { win::kill_all_roblox() } else { (0, 0) };
-    let mut created = Vec::new();
-    for name in MUTEXES {
-        match win::create_named_mutex(name) {
-            Ok(h) => created.push(h),
-            Err(e) => {
-                for h in created {
+    let mut killed_total = killed;
+    let mut failed_err = String::new();
+    let mut created: Option<Vec<isize>> = None;
+    for attempt in 0..MUTEX_CREATE_ATTEMPTS {
+        let mut held = Vec::new();
+        let mut failed = None;
+        for name in MUTEXES {
+            match win::create_named_mutex(name) {
+                Ok(h) => held.push(h),
+                Err(e) => {
+                    failed = Some(e);
+                    break;
+                }
+            }
+        }
+        match failed {
+            None => {
+                created = Some(held);
+                break;
+            }
+            Some(e) => {
+                for h in held {
                     win::close_handle(h);
                 }
-                drop(handles);
-                log_event(&format!("enable_multi(default) failed: {e}"));
-                return Err(e);
+                failed_err = e;
+                if attempt + 1 < MUTEX_CREATE_ATTEMPTS {
+                    // A Roblox process may still be releasing (or re-creating)
+                    // the singleton objects; close again and wait a moment.
+                    let (k, _) = win::force_close_roblox(ROBLOX_CLOSE_TIMEOUT);
+                    killed_total += k;
+                    std::thread::sleep(std::time::Duration::from_millis(250));
+                }
             }
         }
     }
+    let Some(created) = created else {
+        log_event(&format!("enable_multi(default) failed: {failed_err}"));
+        return Err(failed_err);
+    };
+    let mut handles = state.handles.lock().map_err(|e| e.to_string())?;
+    if handles.len() == MUTEXES.len() {
+        drop(handles);
+        for h in created {
+            win::close_handle(h);
+        }
+        return Ok(make_report(state, killed_total, 0));
+    }
     *handles = created;
     drop(handles);
-    log_event("multi-instance enabled (default)");
-    Ok(make_report(state, killed, failed))
+    log_event(&format!(
+        "multi-instance enabled (default), closed {killed_total} Roblox process(es)"
+    ));
+    Ok(make_report(state, killed_total, 0))
 }
 
 #[tauri::command]
-async fn enable_multi(
-    app: tauri::AppHandle,
-    method: Option<String>,
-    kill: bool,
-) -> Result<Report, String> {
+async fn enable_multi(app: tauri::AppHandle, method: Option<String>) -> Result<Report, String> {
     let method = method.unwrap_or_else(|| "default".into());
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        enable_multi_blocking(&state, method, kill)
+        enable_multi_blocking(&state, method)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -2296,9 +2371,14 @@ fn list_processes() -> Vec<ProcInfoOut> {
 }
 
 #[tauri::command]
-fn kill_all(state: State<'_, AppState>) -> Report {
-    let (killed, failed) = win::kill_all_roblox();
-    make_report(&state, killed, failed)
+async fn kill_all(app: tauri::AppHandle) -> Result<Report, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (killed, failed) = win::force_close_roblox(ROBLOX_CLOSE_TIMEOUT);
+        let state = app.state::<AppState>();
+        make_report(&state, killed, failed)
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -2738,7 +2818,6 @@ mod tests {
     fn settings_json_is_camel_case_and_backward_compatible() {
         let json = serde_json::to_string(&Settings::default()).unwrap();
         assert!(json.contains("\"antiAfkKey\":\"w\""));
-        assert!(json.contains("\"killOnEnable\":true"));
         assert!(json.contains("\"antiAfkInterval\":10"));
 
         // Older/partial files still load thanks to #[serde(default)].
@@ -2749,6 +2828,12 @@ mod tests {
         assert_eq!(partial.anti_afk_key, "F5");
         assert_eq!(partial.accent, "#10b981");
         assert_eq!(partial.anti_afk_interval, 10);
+
+        // The retired "killOnEnable" key in old settings files is ignored;
+        // enabling multi-instance now always closes Roblox first.
+        let legacy: Settings =
+            serde_json::from_str(r#"{"killOnEnable":false,"mode":"dark"}"#).unwrap();
+        assert_eq!(legacy.mode, "dark");
     }
 
     #[cfg(windows)]
@@ -2773,5 +2858,56 @@ mod tests {
         assert!(!afk::is_valid_key("f13"));
         assert!(!afk::is_valid_key("not-a-key"));
         assert!(!afk::is_valid_key(""));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "terminates every process named RobloxPlayerBeta.exe on this machine"]
+    fn enable_multi_force_closes_running_roblox_then_enables() {
+        // Spin up a harmless stand-in process named RobloxPlayerBeta.exe
+        // (a copy of ping.exe that sleeps for a while).
+        let dir =
+            std::env::temp_dir().join(format!("roblox-multi-kill-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fake = dir.join("RobloxPlayerBeta.exe");
+        std::fs::copy(r"C:\Windows\System32\ping.exe", &fake).unwrap();
+        let mut child = std::process::Command::new(&fake)
+            .args(["-n", "120", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let fake_pid = child.id();
+
+        // Give the OS a moment to register the process, then confirm it is seen.
+        let mut seen = false;
+        for _ in 0..30 {
+            if win::list_roblox_processes()
+                .iter()
+                .any(|p| p.pid == fake_pid)
+            {
+                seen = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert!(seen, "stand-in RobloxPlayerBeta.exe was not listed");
+
+        // Enabling default method must force-close the running process first,
+        // wait until it is gone, and then succeed in holding the mutexes.
+        let state = AppState::default();
+        let report = enable_multi_blocking(&state, "default".into()).unwrap();
+        assert!(report.active);
+        assert_eq!(report.method, "default");
+        assert!(report.killed >= 1);
+        assert_eq!(report.instances, 0);
+        assert!(win::list_roblox_processes().is_empty());
+
+        // The child has exited because it was terminated.
+        let status = child.wait().unwrap();
+        assert!(!status.success());
+
+        cleanup_multi(&state);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

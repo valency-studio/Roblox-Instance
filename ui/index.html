@@ -435,17 +435,20 @@
                   </div>
                   <div class="row">
                     <div class="row-text">
-                      <div class="row-title" data-i18n="opt.kill">Tutup proses Roblox saat mengaktifkan</div>
-                      <p class="row-desc" data-i18n="opt.killDesc">Mulai bersih dulu, sama seperti aplikasi aslinya.</p>
+                      <div class="row-title" data-i18n="opt.confirmKill">Minta konfirmasi sebelum menutup proses</div>
+                      <p class="row-desc" data-i18n="opt.confirmKillDesc">Tombol tutup butuh klik kedua untuk konfirmasi.</p>
                     </div>
-                    <button class="switch" data-setting="killOnEnable" data-i18n-aria="opt.kill" aria-label="Tutup proses Roblox saat mengaktifkan" role="switch" type="button" aria-checked="false"></button>
+                    <button class="switch" data-setting="confirmKill" data-i18n-aria="opt.confirmKill" aria-label="Minta konfirmasi sebelum menutup proses" role="switch" type="button" aria-checked="false"></button>
                   </div>
-                  <div class="row">
+                  <div class="row row-note">
                     <div class="row-text">
-                      <div class="row-title" data-i18n="opt.confirm">Minta konfirmasi sebelum menutup proses</div>
-                      <p class="row-desc" data-i18n="opt.confirmDesc">Tombol tutup butuh klik kedua untuk konfirmasi.</p>
+                      <div class="row-title" data-i18n="opt.forceClose">Roblox ditutup otomatis saat mengaktifkan</div>
+                      <p class="row-desc" data-i18n="opt.forceCloseDesc">Saat Multi-Instance diaktifkan, semua proses Roblox yang berjalan ditutup paksa dulu lalu aplikasi menunggu sampai semuanya berhenti, supaya tidak bentrok dengan penanda singleton milik Roblox.</p>
                     </div>
-                    <button class="switch" data-setting="confirmKill" data-i18n-aria="opt.confirm" aria-label="Minta konfirmasi sebelum menutup proses" role="switch" type="button" aria-checked="false"></button>
+                    <span class="note-pill" aria-hidden="true">
+                      <svg class="ic"><use href="#i-shield" /></svg>
+                      <span data-i18n="opt.forceCloseBadge">Selalu</span>
+                    </span>
                   </div>
                   <div class="row">
                     <div class="row-text">

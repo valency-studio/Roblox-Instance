@@ -1,5 +1,31 @@
 # Changelog
 
+## v2.7.1
+
+### Fixed
+
+- **Turning on Multi-Instance while Roblox is already running no longer fails with
+  "The handle is invalid" (`CreateMutexW(ROBLOX_singletonEvent)`).** The old code called
+  `TerminateProcess` and immediately tried to create the singleton mutexes. Because
+  `TerminateProcess` is asynchronous, Roblox's `ROBLOX_singletonEvent` event object was
+  still alive at that moment, and creating a mutex with the same name fails with
+  `ERROR_INVALID_HANDLE`.
+  - `win::force_close_roblox(timeout)` now terminates every tracked Roblox process and
+    keeps re-checking until none remain (up to 8 seconds) before anything else happens.
+  - `enable_multi` always force-closes all running Roblox processes before enabling, for
+    both the Default and Handle64 methods. If processes still remain after the timeout, the
+    UI reports `Gagal menutup N proses Roblox…` / `Could not close N Roblox process(es)…`
+    instead of a generic error.
+  - Method prerequisites (admin rights, handle64 file, Microsoft signature) are checked
+    **before** closing Roblox, so a method that cannot start does not kill a running game.
+  - Default-method mutex creation is retried up to 4 times, re-closing Roblox and waiting
+    between attempts if a Roblox process reappears late.
+  - `kill_all` uses the same force-close-and-wait routine and runs off the IPC thread.
+- **The "Close Roblox processes when turning on" setting was removed** because the behavior
+  is now mandatory (existing `killOnEnable` values in saved settings are ignored). The
+  Settings page shows an informational row explaining that Roblox is always closed when
+  Multi-Instance is turned on.
+
 ## v2.7.0
 
 ### Fixed

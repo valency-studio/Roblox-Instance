@@ -64,8 +64,8 @@ const I18N = {
     "proc.showLess": "Tampilkan lebih sedikit",
     "proc.kill": "Tutup Semua Proses",
     "proc.confirm": "Klik lagi untuk konfirmasi",
-    "toast.needKill": "Roblox masih berjalan — tutup dulu prosesnya agar multi-instance berlaku.",
-    "toast.killAndEnable": "Tutup & aktifkan",
+    "toast.closingRoblox": "Menutup semua proses Roblox lalu mengaktifkan Multi-Instance…",
+    "err.closeFailed": "Gagal menutup {n} proses Roblox. Tutup Roblox secara manual lalu coba lagi.",
     "proc.pid": "PID",
     "guide.title": "Cara Pakai",
     "guide.s1t": "Aktifkan multi-instance",
@@ -100,10 +100,11 @@ const I18N = {
     "settings.behaviorDesc": "Atur cara aplikasi bekerja dengan Roblox.",
     "opt.auto": "Aktifkan otomatis saat aplikasi dibuka",
     "opt.autoDesc": "Aplikasi langsung memegang penanda singleton saat mulai.",
-    "opt.kill": "Tutup proses Roblox saat mengaktifkan",
-    "opt.killDesc": "Mulai bersih dulu, sama seperti aplikasi aslinya.",
-    "opt.confirm": "Minta konfirmasi sebelum menutup proses",
-    "opt.confirmDesc": "Tombol tutup butuh klik kedua untuk konfirmasi.",
+    "opt.confirmKill": "Minta konfirmasi sebelum menutup proses",
+    "opt.confirmKillDesc": "Tombol tutup butuh klik kedua untuk konfirmasi.",
+    "opt.forceClose": "Roblox ditutup otomatis saat mengaktifkan",
+    "opt.forceCloseDesc": "Saat Multi-Instance diaktifkan, semua proses Roblox yang berjalan ditutup paksa dulu lalu aplikasi menunggu sampai semuanya berhenti, supaya tidak bentrok dengan penanda singleton milik Roblox.",
+    "opt.forceCloseBadge": "Selalu",
     "opt.top": "Selalu di atas jendela lain",
     "opt.topDesc": "Jaga jendela ini tetap terlihat di atas jendela lain.",
     "about.title": "Tentang",
@@ -231,8 +232,8 @@ const I18N = {
     "proc.showLess": "Show fewer",
     "proc.kill": "Close All Processes",
     "proc.confirm": "Click again to confirm",
-    "toast.needKill": "Roblox is still running — close its processes first for multi-instance to apply.",
-    "toast.killAndEnable": "Close & enable",
+    "toast.closingRoblox": "Closing all Roblox processes, then turning on Multi-Instance…",
+    "err.closeFailed": "Could not close {n} Roblox process(es). Close Roblox manually and try again.",
     "proc.pid": "PID",
     "guide.title": "How to Use",
     "guide.s1t": "Turn on multi-instance",
@@ -267,10 +268,11 @@ const I18N = {
     "settings.behaviorDesc": "Set how the app works with Roblox.",
     "opt.auto": "Turn on automatically at launch",
     "opt.autoDesc": "The app holds the singleton markers as soon as it starts.",
-    "opt.kill": "Close Roblox processes when turning on",
-    "opt.killDesc": "Start clean first, like the original app.",
-    "opt.confirm": "Ask before closing processes",
-    "opt.confirmDesc": "The close button needs a second click to confirm.",
+    "opt.confirmKill": "Ask before closing processes",
+    "opt.confirmKillDesc": "The close button needs a second click to confirm.",
+    "opt.forceClose": "Roblox is closed automatically when turning on",
+    "opt.forceCloseDesc": "When Multi-Instance is turned on, all running Roblox processes are force-closed first and the app waits until they have fully exited, so they cannot conflict with Roblox's singleton markers.",
+    "opt.forceCloseBadge": "Always",
     "opt.top": "Always on top of other windows",
     "opt.topDesc": "Keep this window visible above other windows.",
     "about.title": "About",
@@ -365,7 +367,6 @@ const state = {
     lang: "id",
     method: "default",
     autoEnable: false,
-    killOnEnable: true,
     confirmKill: true,
     alwaysOnTop: false,
     antiAfk: false,
@@ -921,11 +922,13 @@ function setToggleBusy(busy) {
 async function enableMulti() {
   const method = state.settings.method === "handle64" ? "handle64" : "default";
   setToggleBusy(true);
+  // The backend force-closes every running Roblox process and waits for it
+  // to exit before holding the singleton markers, so tell the user why.
+  if (state.processes.length > 0) {
+    toast(t("toast.closingRoblox"), "info");
+  }
   try {
-    const r = await invoke("enable_multi", {
-      method,
-      kill: Boolean(state.settings.killOnEnable)
-    });
+    const r = await invoke("enable_multi", { method });
     state.enabled = Boolean(r.active);
     state.activeMethod = r.method || "";
     if (Number.isFinite(Number(r.instances))) state.instances = Number(r.instances);
@@ -940,8 +943,12 @@ async function enableMulti() {
     if (raw.includes("admin_required")) msg = t("err.admin");
     else if (raw.includes("handle64_missing")) msg = t("err.h64Missing");
     else if (raw.includes("handle64_untrusted")) msg = t("err.h64Untrusted");
-    else msg = t("toast.enableFail", { e: raw });
+    else if (raw.includes("roblox_close_failed:")) {
+      const n = parseInt(raw.split("roblox_close_failed:")[1], 10) || 0;
+      msg = t("err.closeFailed", { n });
+    } else msg = t("toast.enableFail", { e: raw });
     toast(msg, "error");
+    refresh(true);
   } finally {
     setToggleBusy(false);
   }
@@ -966,23 +973,6 @@ async function disableMulti() {
 function toggleMulti() {
   if (state.enabled) {
     disableMulti();
-    return;
-  }
-  // Metode default tidak memengaruhi proses Roblox yang sudah berjalan;
-  // ingatkan user untuk force close bila killOnEnable mati.
-  const defaultMethod = state.settings.method !== "handle64";
-  if (defaultMethod && !state.settings.killOnEnable && state.processes.length > 0) {
-    toast(t("toast.needKill"), "warn", {
-      label: t("toast.killAndEnable"),
-      onClick: async () => {
-        try {
-          await invoke("kill_all");
-        } catch (e) {
-          /* biarkan tetap coba aktifkan */
-        }
-        enableMulti();
-      }
-    });
     return;
   }
   enableMulti();

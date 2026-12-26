@@ -1564,6 +1564,36 @@ button:disabled {
   background: var(--primary-foreground);
 }
 
+/* Info row: a behavior that is always on and has no switch */
+.card-body .row-note {
+  background: color-mix(in srgb, var(--primary) 4%, transparent);
+}
+
+.card-body .row-note:hover {
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
+}
+
+.note-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.note-pill .ic {
+  width: 12px;
+  height: 12px;
+}
+
 /* ---------------------------------------------------------------------------
    8. Anti AFK & tooltip window
 --------------------------------------------------------------------------- */
